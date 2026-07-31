@@ -53,10 +53,10 @@ claude
 
 ### 결과 읽는 순서
 
-한 번에 다 읽지 말고 위에서부터 순서대로 보면 됨.
+한 번에 다 읽지 말고 위에서부터 순서대로 보면 됨. 출력 라벨은 영어임.
 
-1. **신호 섹션** — 이 결과를 얼마나 믿을지부터 판정함. `${}` 나 QueryDSL 이 많으면 도구가 못 본 구멍이 있다는 뜻
-2. **상위 5개 테이블** — 사용처가 많은 순으로 정렬돼 있어서, 위 5개가 곧 이 시스템의 중심 도메인임
+1. **`## Signals`** — 이 결과를 얼마나 믿을지부터 판정함. `${}` 나 QueryDSL 이 많으면 도구가 못 본 구멍이 있다는 뜻
+2. **상위 5개 테이블** — `Call sites` 가 많은 순으로 정렬돼 있어서, 위 5개가 곧 이 시스템의 중심 도메인임
 3. **관계 테이블** — 도메인이 어떻게 이어지는지. 여기서 전체 그림이 나옴
 4. 그 다음에야 개별 파일 열기
 
@@ -161,55 +161,55 @@ python3 schema_map.py <프로젝트> | less
 MyBatis 프로젝트:
 
 ```
-# DB 스키마 지도 — sample-shop
+# DB Schema Map — sample-shop
 
-매퍼 3개 / 구문 12개 / 테이블 7개
+3 mappers / 12 statements / 7 tables
 
-## 신호
+## Signals
 - namespace FQCN: 3/3
-- `${}` 문자열 치환: 0건
-- 관계 테이블 후보: shop_order_item_r
+- `${}` string substitution: 0
+- Relationship table candidates: shop_order_item_r
 
 ### `shop_code_m`  (INSERT/JOIN/SELECT/UPDATE)
-- 컬럼(쓰기 경로): code_desc, code_nm, code_val, grp_no, mod_dt, reg_id, sort_ord
-- 조인: shop_code_grp_m(grp_no), shop_order_m(stat_code_id=code_id)
-- 사용처(5): CodeDAO.insertCode, CodeDAO.selectCodeById, CodeDAO.selectCodeList, ...
+- Columns (write path): code_desc, code_nm, code_val, grp_no, mod_dt, reg_id, sort_ord
+- Joins: shop_code_grp_m(grp_no), shop_order_m(stat_code_id=code_id)
+- Call sites (5): CodeDAO.insertCode, CodeDAO.selectCodeById, CodeDAO.selectCodeList, ...
 
 ### `shop_order_m`  (INSERT/SELECT/UPDATE)
-- 컬럼(쓰기 경로): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
-- 조인: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
-- 사용처(4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
+- Columns (write path): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
+- Joins: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
+- Call sites (4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
 ```
 
 JPA 프로젝트:
 
 ```
-# DB 스키마 지도 (JPA) — sample-blog
+# DB Schema Map (JPA) — sample-blog
 
-엔티티 3개 / 테이블 4개 / 리포지토리 2개
+3 entities / 4 tables / 2 repositories
 
-## 신호
-- 테이블명 명시: 3/3
-- 컬럼명 명시: 3/12 — 나머지는 유도한 추정치
-- 네이밍 전략: 설정 없음 → Spring Boot 기본값 기준으로 유도함
-- ddl-auto: `validate` — 엔티티가 곧 스키마라 이 지도가 실 DB와 일치함
-- EAGER 페치 1건 — N+1 위험: Article.author
-- 관계 테이블(@JoinTable): article_tags
+## Signals
+- Explicit table names: 3/3
+- Explicit column names: 3/12 — the rest are derived estimates
+- Naming strategy: not configured → derived using the Spring Boot default
+- ddl-auto: `validate` — entities are the schema, so this map matches the real DB
+- 1 EAGER fetch — N+1 risk: Article.author
+- Join tables (@JoinTable): article_tags
 
 ### `articles`  (Article — DELETE/INSERT/SELECT/UPDATE)
-- `id` — Long, PK, 자동생성, 이름 유도
-- `title` — String, NOT NULL, len=200, 이름 유도
-- `content` — String, NOT NULL, TEXT, 이름 유도
-- `created_at` — LocalDateTime, 이름 유도
+- `id` — Long, PK, generated, name derived
+- `title` — String, NOT NULL, len=200, name derived
+- `content` — String, NOT NULL, TEXT, name derived
+- `created_at` — LocalDateTime, name derived
 - `author_id` — FK→Author
-- 관계: article_tags(article_id), authors(author_id)
-- 사용처(4): ArticleRepository.<CRUD 기본>, ArticleRepository.findAllByOrderByCreatedAtDesc, ...
+- Relations: article_tags(article_id), authors(author_id)
+- Call sites (4): ArticleRepository.<CRUD defaults>, ArticleRepository.findAllByOrderByCreatedAtDesc, ...
 
-### `article_tags`  (join_table — 리포지토리 없음)
+### `article_tags`  (join_table — no repository)
 - `article_id` — FK
 - `tag_id` — FK
-- 관계: articles(article_id), tags(tag_id)
-- 비고: @JoinTable — Article.tags
+- Relations: articles(article_id), tags(tag_id)
+- Note: @JoinTable — Article.tags
 ```
 
 ## 요구사항

@@ -258,6 +258,11 @@ def build_index(mappers: list) -> dict:
     return tables
 
 
+def plural(n: int, word: str) -> str:
+    """출력이 영어라 단복수를 맞춰야 함. 1 mapper / 3 mappers."""
+    return f'{n} {word}' if n == 1 else f'{n} {word}s'
+
+
 def report(root: Path, mappers: list, tables: dict, fmt: str) -> str:
     if fmt == 'json':
         return json.dumps({
@@ -280,32 +285,36 @@ def report(root: Path, mappers: list, tables: dict, fmt: str) -> str:
     relations = sorted(t for t in tables if re.search(r'_r$|_rel$|_map$', t))
 
     L = []
-    L.append(f'# DB 스키마 지도 — {root.name}\n')
-    L.append(f'매퍼 {len(mappers)}개 / 구문 {total_stmt}개 / 테이블 {len(tables)}개\n')
+    L.append(f'# DB Schema Map — {root.name}\n')
+    L.append(f'{plural(len(mappers), "mapper")} / '
+             f'{plural(total_stmt, "statement")} / '
+             f'{plural(len(tables), "table")}\n')
 
-    L.append('\n## 신호\n')
+    L.append('\n## Signals\n')
     L.append(f'- namespace FQCN: {len(mappers) - len(alias_ns)}/{len(mappers)}'
-             + ('' if not alias_ns else ' — 별칭 있음, DAO 매칭에 추측 필요'))
-    L.append(f'- `${{}}` 문자열 치환: {len(subst)}건'
-             + ('' if not subst else ' — **인젝션 위험 + SQL 정적 확정 불가**'))
+             + ('' if not alias_ns else
+                ' — aliases present, DAO matching needs guesswork'))
+    L.append(f'- `${{}}` string substitution: {len(subst)}'
+             + ('' if not subst else
+                ' — **injection risk + SQL cannot be resolved statically**'))
     if relations:
-        L.append(f'- 관계 테이블 후보: {", ".join(relations)}')
+        L.append(f'- Relationship table candidates: {", ".join(relations)}')
 
     if subst:
-        L.append('\n### `${}` 사용처\n')
+        L.append('\n### `${}` call sites\n')
         for m, s in subst:
             L.append(f"- `{m['namespace'].split('.')[-1]}.{s['id']}` "
                      f"→ `${{{'}}, ${{'.join(s['substitutions'])}}}` — {m['file']}")
 
-    L.append('\n## 테이블\n')
+    L.append('\n## Tables\n')
     for tbl, v in sorted(tables.items(), key=lambda kv: -len(set(kv[1]['used_by']))):
         L.append(f'\n### `{tbl}`  ({"/".join(sorted(v["access"]))})')
         if v['columns']:
-            L.append(f'- 컬럼(쓰기 경로): {", ".join(sorted(v["columns"]))}')
+            L.append(f'- Columns (write path): {", ".join(sorted(v["columns"]))}')
         if v['joins']:
-            L.append('- 조인: ' + ', '.join(
+            L.append('- Joins: ' + ', '.join(
                 f'{o}({"/".join(sorted(ks))})' for o, ks in sorted(v['joins'].items())))
-        L.append(f'- 사용처({len(set(v["used_by"]))}): '
+        L.append(f'- Call sites ({len(set(v["used_by"]))}): '
                  f'{", ".join(sorted(set(v["used_by"])))}')
 
     return '\n'.join(L)
@@ -377,7 +386,7 @@ def detect(root: Path) -> int:
 def run(root: Path, fmt: str, table: str | None) -> int:
     paths = find_mappers(root)
     if not paths:
-        print(f'매퍼 XML 없음: {root}', file=sys.stderr)
+        print(f'No mapper XML found: {root}', file=sys.stderr)
         return 1
 
     mappers = [m for m in (parse_mapper(p) for p in paths) if m]
@@ -387,17 +396,18 @@ def run(root: Path, fmt: str, table: str | None) -> int:
         key = table.lower()
         if key not in tables:
             near = [t for t in tables if key in t]
-            print(f'`{key}` 없음.' + (f' 유사: {", ".join(near)}' if near else ''))
+            print(f'`{key}` not found.'
+                  + (f' Similar: {", ".join(near)}' if near else ''))
             return 1
         v = tables[key]
-        print(f'# `{key}` 영향도\n')
-        print(f'- 접근: {"/".join(sorted(v["access"]))}')
+        print(f'# `{key}` impact\n')
+        print(f'- Access: {"/".join(sorted(v["access"]))}')
         if v['columns']:
-            print(f'- 컬럼(쓰기 경로): {", ".join(sorted(v["columns"]))}')
+            print(f'- Columns (write path): {", ".join(sorted(v["columns"]))}')
         if v['joins']:
-            print('- 조인: ' + ', '.join(
+            print('- Joins: ' + ', '.join(
                 f'{o}({"/".join(sorted(ks))})' for o, ks in sorted(v['joins'].items())))
-        print(f'\n## 이 테이블을 건드리는 구문 {len(set(v["used_by"]))}개\n')
+        print(f'\n## Touched by {plural(len(set(v["used_by"])), "statement")}\n')
         for u in sorted(set(v['used_by'])):
             print(f'- `{u}`')
         return 0

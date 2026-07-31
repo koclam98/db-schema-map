@@ -1,13 +1,13 @@
 {
   "name": "koclam98-tools",
-  "description": "코드만 읽어 레거시 프로젝트를 파악하는 도구 모음. DB·서버 접속 불필요",
+  "description": "Tools that make sense of legacy projects by reading code alone. No DB or server access required",
   "owner": { "name": "한칸", "url": "https://hankan.app" },
   "plugins": [
     {
       "name": "orm-schema-map",
       "source": "./plugins/orm-schema-map",
-      "description": "MyBatis XML / JPA 엔티티에서 테이블 중심 스키마 지도를 추출. ORM 자동 감지, DB 접속 불필요",
-      "version": "1.1.2",
+      "description": "Extracts a table-centric schema map from MyBatis XML or JPA/Hibernate entities. Auto-detects the ORM, no DB connection required",
+      "version": "1.1.3",
       "author": { "name": "한칸", "url": "https://hankan.app" },
       "homepage": "https://hankan.app",
       "repository": "https://github.com/koclam98/db-schema-map",

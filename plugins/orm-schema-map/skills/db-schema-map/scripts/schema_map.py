@@ -17,7 +17,7 @@ MIN_PYTHON = (3, 8)
 if sys.version_info < MIN_PYTHON:
     # 여기서 걸러야 파서 모듈을 import 하다 알 수 없는 에러로 죽는 걸 막음
     sys.stderr.write(
-        'Python %d.%d 이상이 필요함 (현재 %d.%d).\n'
+        'Python %d.%d or newer is required (found %d.%d).\n'
         % (MIN_PYTHON + sys.version_info[:2]))
     raise SystemExit(1)
 
@@ -36,12 +36,12 @@ def detect(root: Path) -> list:
 
 def main():
     ap = argparse.ArgumentParser(
-        description='MyBatis/JPA → 테이블 중심 스키마 지도')
-    ap.add_argument('root', nargs='?', default='.', help='프로젝트 루트')
+        description='MyBatis/JPA → table-centric schema map')
+    ap.add_argument('root', nargs='?', default='.', help='project root')
     ap.add_argument('--format', choices=['md', 'json'], default='md')
-    ap.add_argument('--table', help='특정 테이블만 조회 (역방향 영향도)')
+    ap.add_argument('--table', help='look up one table (reverse impact)')
     ap.add_argument('--orm', choices=['auto', 'mybatis', 'jpa'], default='auto',
-                    help='자동 감지 결과를 무시하고 특정 파서를 강제')
+                    help='force a parser, ignoring auto-detection')
     ap.add_argument('--selfcheck', action='store_true')
     args = ap.parse_args()
 
@@ -53,13 +53,13 @@ def main():
 
     root = Path(args.root).resolve()
     if not root.is_dir():
-        print(f'디렉토리 아님: {root}', file=sys.stderr)
+        print(f'Not a directory: {root}', file=sys.stderr)
         sys.exit(1)
 
     targets = [args.orm] if args.orm != 'auto' else detect(root)
     if not targets:
-        print(f'MyBatis 매퍼도 JPA 엔티티도 없음: {root}\n'
-              f'(JPA/MyBatis 전용 도구임. 다른 ORM 은 지원 안 함)', file=sys.stderr)
+        print(f'No MyBatis mappers or JPA entities found: {root}\n'
+              f'(This tool supports MyBatis and JPA only.)', file=sys.stderr)
         sys.exit(1)
 
     # 한 프로젝트에 둘 다 있으면 어느 쪽 결과인지 밝히고 이어붙임

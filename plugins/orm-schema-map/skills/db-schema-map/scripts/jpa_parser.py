@@ -461,9 +461,9 @@ def build_index(entities: list, repos: list) -> tuple:
                 seen.add(col['name'])
                 t['columns'].append(col)
         if e['schema']:
-            t['notes'].append(f"스키마: {e['schema']}")
+            t['notes'].append(f"schema: {e['schema']}")
         if e['inheritance']:
-            t['notes'].append(f"상속 전략: {e['inheritance']}")
+            t['notes'].append(f"inheritance strategy: {e['inheritance']}")
         for ec in e['element_collections']:
             tables[ec['table']]['kind'] = 'element_collection'
             tables[ec['table']]['notes'].append(
@@ -508,7 +508,7 @@ def build_index(entities: list, repos: list) -> tuple:
 
             if not target_tbl:
                 tables[tbl]['notes'].append(
-                    f"{r['field']} → {r['target']} (엔티티 못 찾음)")
+                    f"{r['field']} → {r['target']} (entity not found)")
                 continue
             if r['mapped_by']:
                 # 역방향 — 이쪽엔 컬럼이 없음. 소유측 필드를 따라가 실제 FK 이름으로
@@ -553,7 +553,7 @@ def build_index(entities: list, repos: list) -> tuple:
             t = tables[tbl]
             if repo['crud']:
                 t['access'].update({'SELECT', 'INSERT', 'UPDATE', 'DELETE'})
-                t['used_by'].append(f"{repo['name']}.<CRUD 기본>")
+                t['used_by'].append(f"{repo['name']}.<CRUD defaults>")
             for m in repo['methods']:
                 t['access'].update(method_access(m['name']))
                 t['used_by'].append(f"{repo['name']}.{m['name']}")
@@ -580,6 +580,11 @@ def _native_tables(sql: str) -> set:
     except ImportError:
         return set()
     return set(extract_tables(sql))
+
+
+def plural(n: int, word: str, many: str | None = None) -> str:
+    """출력이 영어라 단복수를 맞춰야 함. entity → entities 처럼 불규칙은 many 로 넘김."""
+    return f'{n} {word}' if n == 1 else f'{n} {many or word + "s"}'
 
 
 def report(root: Path, entities: list, repos: list, tables: dict,
@@ -616,56 +621,60 @@ def report(root: Path, entities: list, repos: list, tables: dict,
              or (r['kind'] in ('ManyToOne', 'OneToOne') and not r['fetch'])]
 
     L = []
-    L.append(f'# DB 스키마 지도 (JPA) — {root.name}\n')
-    L.append(f'엔티티 {len(real)}개 / 테이블 {len(tables)}개 / '
-             f'리포지토리 {len(repos)}개\n')
+    L.append(f'# DB Schema Map (JPA) — {root.name}\n')
+    L.append(f'{plural(len(real), "entity", "entities")} / '
+             f'{plural(len(tables), "table")} / '
+             f'{plural(len(repos), "repository", "repositories")}\n')
 
-    L.append('\n## 신호\n')
-    L.append(f'- 테이블명 명시: {len(real) - len(implicit_tbl)}/{len(real)}'
+    L.append('\n## Signals\n')
+    L.append(f'- Explicit table names: {len(real) - len(implicit_tbl)}/{len(real)}'
              + ('' if not implicit_tbl
-                else f' — 암묵 {len(implicit_tbl)}건({", ".join(implicit_tbl)})은 '
-                     '네이밍 전략으로 유도한 **추정치**'))
-    L.append(f'- 컬럼명 명시: {len(all_cols) - len(implicit_col)}/{len(all_cols)}'
-             + ('' if not implicit_col else ' — 나머지는 유도한 추정치'))
+                else f' — {plural(len(implicit_tbl), "implicit name")} '
+                     f'({", ".join(implicit_tbl)}) '
+                     f'{"is an **estimate**" if len(implicit_tbl) == 1 else "are **estimates**"} '
+                     'derived from the naming strategy'))
+    L.append(f'- Explicit column names: {len(all_cols) - len(implicit_col)}/{len(all_cols)}'
+             + ('' if not implicit_col else ' — the rest are derived estimates'))
     if cfg['physical'] or cfg['implicit']:
-        L.append(f'- **커스텀 네이밍 전략 감지** (physical={cfg["physical"]}, '
-                 f'implicit={cfg["implicit"]}) — 유도한 이름이 실제와 다를 수 있음')
+        L.append(f'- **Custom naming strategy detected** (physical={cfg["physical"]}, '
+                 f'implicit={cfg["implicit"]}) — derived names may not match reality')
     else:
-        L.append('- 네이밍 전략: 설정 없음 → Spring Boot 기본값 기준으로 유도함')
+        L.append('- Naming strategy: not configured → derived using the Spring Boot default')
     if cfg['ddl_auto']:
         L.append(f'- ddl-auto: `{cfg["ddl_auto"]}`'
-                 + (' — 엔티티가 곧 스키마라 이 지도가 실 DB와 일치함'
+                 + (' — entities are the schema, so this map matches the real DB'
                     if cfg['ddl_auto'] in ('validate', 'create', 'create-drop', 'update')
                     else ''))
     blind = {k: v for k, v in dynamic.items() if v}
     if blind:
-        L.append('- **정적 분석 사각지대**: '
-                 + ', '.join(f'{k} {len(v)}건({", ".join(sorted(set(v))[:3])})'
+        L.append('- **Static-analysis blind spot**: '
+                 + ', '.join(f'{k} {len(v)} ({", ".join(sorted(set(v))[:3])})'
                              for k, v in blind.items())
-                 + ' — 이 경로의 쿼리는 안 잡힘')
+                 + ' — queries on these paths are not detected')
     else:
-        L.append('- 동적 쿼리 API(QueryDSL/Criteria/Specification): 없음 → 사각지대 없음')
+        L.append('- Dynamic query APIs (QueryDSL/Criteria/Specification): none → no blind spots')
     if eager:
-        L.append(f'- EAGER 페치 {len(eager)}건 — N+1 위험: {", ".join(eager)}')
+        L.append(f'- {plural(len(eager), "EAGER fetch", "EAGER fetches")} '
+                 f'— N+1 risk: {", ".join(eager)}')
     if migrations:
-        L.append(f'- 마이그레이션 {len(migrations)}건 발견 — **그쪽이 진짜 DDL**임. '
-                 f'예: {migrations[0].name}')
+        L.append(f'- {plural(len(migrations), "migration")} found — '
+                 f'**those are the real DDL**. e.g. {migrations[0].name}')
     else:
-        L.append('- 마이그레이션(Flyway/Liquibase): 없음')
+        L.append('- Migrations (Flyway/Liquibase): none')
     if join_tables:
-        L.append(f'- 관계 테이블(@JoinTable): {", ".join(join_tables)}')
+        L.append(f'- Join tables (@JoinTable): {", ".join(join_tables)}')
 
-    L.append('\n## 테이블\n')
+    L.append('\n## Tables\n')
     for tbl, v in sorted(tables.items(), key=lambda kv: -len(set(kv[1]['used_by']))):
         label = ', '.join(v['entities']) or v['kind']
-        acc = '/'.join(sorted(v['access'])) or '리포지토리 없음'
+        acc = '/'.join(sorted(v['access'])) or 'no repository'
         L.append(f'\n### `{tbl}`  ({label} — {acc})')
         for c in v['columns']:
             bits = [c['java_type']]
             if c['pk']:
                 bits.append('PK')
             if c['generated']:
-                bits.append('자동생성')
+                bits.append('generated')
             if c['nullable'] is False:
                 bits.append('NOT NULL')
             if c['unique']:
@@ -677,16 +686,16 @@ def report(root: Path, entities: list, repos: list, tables: dict,
             if c['enum']:
                 bits.append(f"enum:{c['enum']}")
             if not c['explicit']:
-                bits.append('이름 유도')
+                bits.append('name derived')
             L.append(f'- `{c["name"]}` — {", ".join(bits)}')
         if v['joins']:
-            L.append('- 관계: ' + ', '.join(
+            L.append('- Relations: ' + ', '.join(
                 f'{o}({"/".join(sorted(ks))})' for o, ks in sorted(v['joins'].items())))
         for n in sorted(set(v['notes'])):
-            L.append(f'- 비고: {n}')
+            L.append(f'- Note: {n}')
         used = sorted(set(v['used_by']))
         if used:
-            L.append(f'- 사용처({len(used)}): {", ".join(used)}')
+            L.append(f'- Call sites ({len(used)}): {", ".join(used)}')
 
     return '\n'.join(L)
 
@@ -707,7 +716,7 @@ def detect(root: Path) -> int:
 def run(root: Path, fmt: str, table: str | None) -> int:
     found = find_entities(root)
     if not found:
-        print(f'JPA 엔티티 없음: {root}', file=sys.stderr)
+        print(f'No JPA entities found: {root}', file=sys.stderr)
         return 1
     entities = [e for e in (parse_entity_text(t, str(p)) for p, t in found) if e]
     repos = parse_repositories(root)
@@ -718,19 +727,20 @@ def run(root: Path, fmt: str, table: str | None) -> int:
         key = table.lower()
         if key not in tables:
             near = [t for t in tables if key in t]
-            print(f'`{key}` 없음.' + (f' 유사: {", ".join(near)}' if near else ''))
+            print(f'`{key}` not found.'
+                  + (f' Similar: {", ".join(near)}' if near else ''))
             return 1
         v = tables[key]
-        print(f'# `{key}` 영향도\n')
-        print(f'- 엔티티: {", ".join(v["entities"]) or v["kind"]}')
-        print(f'- 접근: {"/".join(sorted(v["access"])) or "리포지토리 없음"}')
+        print(f'# `{key}` impact\n')
+        print(f'- Entities: {", ".join(v["entities"]) or v["kind"]}')
+        print(f'- Access: {"/".join(sorted(v["access"])) or "no repository"}')
         if v['columns']:
-            print(f'- 컬럼: {", ".join(c["name"] for c in v["columns"])}')
+            print(f'- Columns: {", ".join(c["name"] for c in v["columns"])}')
         if v['joins']:
-            print('- 관계: ' + ', '.join(
+            print('- Relations: ' + ', '.join(
                 f'{o}({"/".join(sorted(ks))})' for o, ks in sorted(v['joins'].items())))
         used = sorted(set(v['used_by']))
-        print(f'\n## 이 테이블을 건드리는 코드 {len(used)}개\n')
+        print(f'\n## Touched by {plural(len(used), "code path")}\n')
         for u in used:
             print(f'- `{u}`')
         return 0

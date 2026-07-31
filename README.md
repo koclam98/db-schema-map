@@ -194,7 +194,7 @@ A JPA project:
 - Naming strategy: not configured → derived using the Spring Boot default
 - ddl-auto: `validate` — entities are the schema, so this map matches the real DB
 - 1 EAGER fetch — N+1 risk: Article.author
-- Join table (@JoinTable): article_tags
+- Join tables (@JoinTable): article_tags
 
 ### `articles`  (Article — DELETE/INSERT/SELECT/UPDATE)
 - `id` — Long, PK, generated, name derived

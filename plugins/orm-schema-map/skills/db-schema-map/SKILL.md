@@ -1,106 +1,108 @@
 ---
 name: db-schema-map
-description: MyBatis XML 매퍼 또는 JPA/Hibernate 엔티티에서 테이블 중심 스키마 지도를 뽑아 프로젝트 데이터 구조를 파악하는 스킬. ORM 자동 감지, DB 접속 불필요
+description: Builds a table-centric database schema map by reading MyBatis XML mappers or JPA/Hibernate entities. Auto-detects the ORM; no DB connection needed. Use when exploring an unfamiliar Spring project, listing which tables the code touches, or checking the blast radius of a schema change before altering a table. 테이블 구조 파악, 스키마 지도 추출, 스키마 변경 영향도 조회에도 사용.
 user-invocable: true
 ---
 
-# db-schema-map 스킬
+# db-schema-map skill
 
-## 용도
+## Purpose
 
-낯선 Spring 프로젝트에 진입할 때, **DB 접속 없이 코드만 읽어** 데이터 구조를 파악함.
-MyBatis XML 과 JPA/Hibernate 엔티티를 **자동 감지**해 알맞은 파서로 분기함.
+When entering an unfamiliar Spring project, understand its data structure by **reading code alone, with no DB connection**.
+Auto-detects MyBatis XML and JPA/Hibernate entities and dispatches to the right parser.
 
-답하는 질문:
-- 이 프로젝트가 테이블 몇 개를 쓰나, 어떤 관계인가 (도메인 지도)
-- `xxx_m` 테이블 스키마를 바꾸면 어디가 깨지나 (영향도 역조회)
-- 이 코드베이스에 정적 분석이 못 보는 사각지대가 있나 (`${}` / QueryDSL)
+Questions it answers:
+- How many tables does this project use, and how are they related (domain map)
+- If I change the schema of `xxx_m`, what breaks (reverse impact lookup)
+- Does this codebase have blind spots static analysis can't see (`${}` / QueryDSL)
 
-**"DB에 뭐가 있나"가 아니라 "코드가 뭘 쓰나"를 답함.** 유지보수 관점에선 후자가 더 정확함 — 죽은 테이블에 시간 안 씀.
+**It answers "what does the code use?", not "what's in the DB?"** For maintenance work the former is more accurate — you don't spend time on dead tables.
 
-## 사용법
+Reply to the user in the language they are writing in; the tool's own output labels are always English.
+
+## Usage
 
 ```bash
-# 전체 스키마 지도 (ORM 자동 감지)
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <프로젝트루트>
+# Full schema map (ORM auto-detected)
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <project-root>
 
-# 특정 테이블 영향도 — 스키마 변경 전에 이것부터
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --table shop_order_m
+# Impact of one table — run this before any schema change
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <root> --table shop_order_m
 
-# 기계 판독용
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --format json
+# Machine-readable
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <root> --format json
 
-# 자동 감지를 무시하고 강제 지정
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --orm jpa
+# Override auto-detection
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <root> --orm jpa
 
-# 파서 자체 검증 (양쪽 파서 모두)
+# Self-check (both parsers)
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" --selfcheck
 ```
 
-의존성 없음. Python 3.8+ 표준 라이브러리만 씀 (3.8~3.14 실행 검증됨).
+No dependencies. Python 3.8+ standard library only (verified on 3.8–3.14).
 
-한 프로젝트에 MyBatis 와 JPA 가 **둘 다** 있으면(마이그레이션 중인 레거시에서 흔함) 양쪽 지도를 `<!-- ORM: xxx -->` 구분자와 함께 이어서 출력함.
+If a project has **both** MyBatis and JPA (common in legacy code mid-migration), both maps are printed back to back, separated by a `<!-- ORM: xxx -->` marker.
 
-## 출력
+## Output
 
-### 신호 섹션 — 코드베이스 성격 판정. 이걸 먼저 읽음
+### `## Signals` — judges the character of the codebase. Read this first
 
 **MyBatis**
 
-| 항목 | 읽는 법 |
+| Item | How to read it |
 |---|---|
-| namespace FQCN 비율 | 100%면 DAO↔XML 매칭이 결정적. 별칭 섞였으면 추적에 추측 개입 |
-| `${}` 건수 | 0이면 안전. 있으면 **인젝션 위험 + SQL 정적 확정 불가** — 사용처를 개별 출력함 |
-| 관계 테이블 후보 | `_r`/`_rel`/`_map` 접미사. 도메인 간 N:N 연결 지점 |
+| `namespace FQCN` ratio | 100% means DAO↔XML matching is deterministic. Mixed aliases mean tracing involves guesswork |
+| `${} string substitution` count | 0 is safe. Any hits mean **injection risk + SQL can't be resolved statically** — each call site is listed individually |
+| `Relationship table candidates` | `_r`/`_rel`/`_map` suffixes. The N:N connection points between domains |
 
 **JPA**
 
-| 항목 | 읽는 법 |
+| Item | How to read it |
 |---|---|
-| 테이블명/컬럼명 명시 비율 | 명시가 아닌 건 네이밍 전략으로 **유도한 추정치**. 비율이 낮으면 이름 신뢰도가 낮음 |
-| 커스텀 네이밍 전략 | 감지되면 유도한 이름이 실제와 다를 수 있음 — 이 경고가 뜨면 실 DB 확인 필요 |
-| `ddl-auto` | `validate`/`update` 면 엔티티가 곧 스키마라 이 지도가 실 DB와 일치함 |
-| 정적 분석 사각지대 | QueryDSL/Criteria/Specification 건수. MyBatis 의 `${}` 와 같은 위치의 구멍 |
-| EAGER 페치 | N+1 위험 지점. `@ManyToOne`/`@OneToOne` 은 **명시 안 하면 기본이 EAGER** 라 함께 셈 |
-| 마이그레이션 | Flyway/Liquibase 가 있으면 **그쪽이 진짜 DDL** 임. 그걸 먼저 볼 것 |
-| 관계 테이블 | `@JoinTable` 로 선언된 N:N 조인 테이블 (추측이 아니라 확정) |
+| `Explicit table/column names` ratio | Anything not explicit is an **estimate** derived from the naming strategy. A low ratio means low confidence in the names |
+| `Custom naming strategy detected` | If present, derived names may not match reality — verify against the real DB when this warning appears |
+| `ddl-auto` | `validate`/`update` means entities are the schema, so this map matches the real DB |
+| `Static-analysis blind spot` | Count of QueryDSL/Criteria/Specification usage. The same kind of hole as MyBatis's `${}` |
+| `EAGER fetch` | N+1 risk points. `@ManyToOne`/`@OneToOne` **default to EAGER when unspecified**, so those are counted too |
+| `Migrations` | If Flyway/Liquibase exists, **that is the real DDL**. Read it first |
+| `Join tables` | N:N join tables declared via `@JoinTable` (confirmed, not guessed) |
 
-### 테이블 섹션 — 사용처 많은 순 정렬
+### `## Tables` — sorted by number of call sites
 
-상위 5개가 곧 이 시스템의 중심 도메인임.
+The top 5 *are* this system's core domain.
 
-- `접근` — SELECT/INSERT/UPDATE/DELETE 중 어느 것으로 쓰이나. JPA 는 `JpaRepository` 상속만으로 CRUD 전체가 열리므로 그 경우 `<CRUD 기본>` 으로 표시함
-- `컬럼` — MyBatis 는 쓰기 경로(INSERT 컬럼 + UPDATE SET)에서만 수집. JPA 는 필드 전량 + 타입/PK/NOT NULL/UNIQUE/길이까지
-- `관계`/`조인` — MyBatis 는 ON 절 별칭을 해석한 실제 조인 엣지. JPA 는 `@JoinColumn`/`@JoinTable` 선언에서 복원한 FK
-- `사용처` — 이 테이블을 건드리는 `DAO.구문id`(MyBatis) 또는 `Repository.메서드`(JPA) 전량
+- `Access` — which of SELECT/INSERT/UPDATE/DELETE it's used for. JPA opens all CRUD just by extending `JpaRepository`, shown as `<CRUD defaults>` in that case
+- `Columns` — MyBatis collects from write paths only (INSERT columns + UPDATE SET). JPA lists every field plus type/PK/NOT NULL/UNIQUE/length
+- `Relations`/`Joins` — MyBatis resolves ON-clause aliases into real join edges. JPA reconstructs FKs from `@JoinColumn`/`@JoinTable` declarations
+- `Call sites` — every `DAO.statementId` (MyBatis) or `Repository.method` (JPA) that touches this table
 
-## 분석 순서 권장
+## Recommended reading order
 
-1. **신호 섹션** 먼저 — 이 코드베이스가 깔끔한지 지저분한지, 결과를 얼마나 믿을지 판정
-2. **상위 5개 테이블** — 중심 도메인 파악
-3. **관계 테이블** — 도메인 간 연결 구조. 여기서 시스템 전체 그림이 나옴
-4. 그 다음에야 개별 파일 열기
+1. **`## Signals` first** — decide whether this codebase is clean or messy, and how much to trust the results
+2. **Top 5 tables** — identify the core domain
+3. **Relationship tables** — how domains connect. The whole-system picture emerges here
+4. Only then start opening individual files
 
-## 한계
+## Limitations
 
-**공통**
-- SQL 파서/Java 파서가 아니라 정규식 + 스캔 기반. 정확도가 컴파일러 수준은 아님
-- JPA/MyBatis 전용. 그 외 ORM 은 지원 안 함
+**Both**
+- Regex and scanning, not a SQL/Java parser. Accuracy is not compiler-grade
+- MyBatis and JPA only. No other ORMs
 
 **MyBatis**
-- 서브쿼리 별칭이 테이블로 오인될 수 있음 (알려진 SQL 키워드는 필터함)
-- `조인`은 **별칭이 붙은 ON 절만** 잡음. WHERE 절 암묵 조인, 별칭 없는 조인은 누락됨
-- 컬럼은 쓰기 경로에서만 수집. SELECT 절은 별칭·함수·서브쿼리가 섞여 신뢰도가 낮아 제외함 (`<set>`/`<trim prefix="SET">` 동적 태그는 SET 절로 해석함)
-- `${}`로 테이블명을 조립하는 코드는 테이블 추출 자체가 불가 — 신호 섹션에 사용처가 뜨므로 수동 확인할 것
+- Subquery aliases can be mistaken for tables (known SQL keywords are filtered out)
+- `Joins` are only caught in **aliased ON clauses**. Implicit WHERE-clause joins and unaliased joins are missed
+- Columns come from write paths only. SELECT lists are excluded because aliases, functions, and subqueries make them unreliable (the `<set>` and `<trim prefix="SET">` dynamic tags are interpreted as SET clauses)
+- Code that assembles table names with `${}` can't have its tables extracted at all — the call sites appear under `## Signals`, so check those manually
 
 **JPA**
-- `@Table`/`@Column` 의 `name` 을 생략하면 실제 이름이 소스에 없음. Spring Boot 기본 전략(`SpringPhysicalNamingStrategy`)을 복제해 유도하지만 **추정치**임. 커스텀 전략이 설정돼 있으면 신호 섹션이 경고함
-- QueryDSL / Criteria API / Specification 으로 만든 쿼리는 **안 잡힘**. 건수만 신호로 표시함
-- 깊게 중첩된 제네릭 필드 타입은 놓칠 수 있음
-- 상속은 `@MappedSuperclass` 와 `SINGLE_TABLE` 만 병합 처리함
+- Omitting `name` on `@Table`/`@Column` means the real name isn't in the source. The Spring Boot default strategy (`SpringPhysicalNamingStrategy`) is replicated to derive one, but it's an **estimate**. If a custom strategy is configured, `## Signals` warns about it
+- Queries built with QueryDSL / Criteria API / Specification are **not detected**. Only their count is reported as a signal
+- Deeply nested generic field types can be missed
+- Inheritance is merged for `@MappedSuperclass` and `SINGLE_TABLE` only
 
-누락이 의심되면 `--format json`으로 원본(`statements[].sql` 또는 `entities[]`)을 직접 확인할 것.
+If something looks missing, check the raw source directly with `--format json` (`statements[].sql` or `entities[]`).
 
-## 결과 활용
+## Using the results
 
-지도를 뽑았으면 **`CLAUDE.md`에 요약을 박아둘 것**. 도메인 표 + 중심 테이블 + 관계 구조 정도면 충분함. 그래야 다음 세션에서 다시 안 뽑음.
+Once you've generated a map, **paste a summary into `CLAUDE.md`**. A domain table, the core tables, and the relationship structure is enough. That way it doesn't need to be regenerated next session.
