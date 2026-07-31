@@ -1,5 +1,6 @@
 {
   "name": "koclam98-tools",
+  "description": "코드만 읽어 레거시 프로젝트를 파악하는 도구 모음. DB·서버 접속 불필요",
   "owner": { "name": "한칸", "url": "https://hankan.app" },
   "plugins": [
     {

@@ -42,6 +42,49 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" --selfcheck
 
 한 프로젝트에 MyBatis 와 JPA 가 둘 다 있으면(마이그레이션 중인 레거시에서 흔함) 양쪽 지도를 이어서 출력함.
 
+## 업데이트
+
+새 버전을 받으려면 **두 단계**임. 마켓플레이스 카탈로그 갱신과 플러그인 갱신이 별개로 동작함.
+
+```
+/plugin marketplace update koclam98-tools
+/plugin update orm-schema-map
+```
+
+`/plugin update` 는 인자 없이 쓰면 설치된 플러그인 전부를 갱신함.
+
+### 이름이 네 개라 헷갈리는 지점
+
+명령마다 넣어야 하는 이름이 달라서 아래를 참고할 것.
+
+| 자리 | 값 | 쓰이는 명령 |
+|---|---|---|
+| 리포(마켓플레이스 소스) | `koclam98/db-schema-map` | `marketplace add` |
+| 마켓플레이스명 | `koclam98-tools` | `install` 의 `@` 뒤, `marketplace update` |
+| 플러그인명 | `orm-schema-map` | `install`, `update` |
+| 스킬명 | `db-schema-map` | 실제 호출 (`/orm-schema-map:db-schema-map`) |
+
+### 관리
+
+```
+/plugin                                       # 설치 목록·상태 확인
+/plugin uninstall orm-schema-map@koclam98-tools
+/plugin marketplace remove koclam98-tools     # 마켓플레이스 제거 (설치분도 같이 삭제됨)
+```
+
+터미널에서는 `/plugin ...` 대신 `claude plugin ...` 으로 동일하게 동작함.
+
+### 포크해서 고칠 때
+
+`plugin.json` 과 `marketplace.json` 의 `version` 을 **같이** 올려야 함. 값이 그대로면 Claude Code 가 "이미 최신"으로 보고 업데이트를 건너뜀.
+
+로컬 경로를 마켓플레이스로 걸면 push 없이 테스트할 수 있음:
+
+```
+/plugin marketplace add ./                    # 리포 루트에서
+/plugin validate .                            # marketplace.json·plugin.json·SKILL.md 검증
+```
+
 ## 출력 예시
 
 MyBatis 프로젝트:
