@@ -25,7 +25,7 @@ MyBatis XML 과 JPA/Hibernate 엔티티를 **자동 감지**해 알맞은 파서
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <프로젝트루트>
 
 # 특정 테이블 영향도 — 스키마 변경 전에 이것부터
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --table dsu_prj_m
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --table shop_order_m
 
 # 기계 판독용
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --format json

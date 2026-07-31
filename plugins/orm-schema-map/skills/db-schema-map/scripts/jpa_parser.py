@@ -134,7 +134,7 @@ def read_annotations(src: str) -> list:
 
 
 def attr(args: str, key: str) -> str | None:
-    """어노테이션 인자에서 문자열 속성 추출. name = "meetings" → meetings"""
+    """어노테이션 인자에서 문자열 속성 추출. name = "articles" → articles"""
     m = re.search(r'\b' + re.escape(key) + r'\s*=\s*"([^"]*)"', args)
     return m.group(1) if m else None
 
@@ -151,7 +151,7 @@ def attr_flag(args: str, key: str) -> bool | None:
 
 
 def nested_column(args: str, key: str) -> str | None:
-    """joinColumns = @JoinColumn(name = "meeting_id") → meeting_id"""
+    """joinColumns = @JoinColumn(name = "article_id") → article_id"""
     m = re.search(r'\b' + re.escape(key) + r'\s*=\s*\{?\s*@JoinColumn\s*\(([^)]*)\)', args)
     return attr(m.group(1), 'name') if m else None
 
@@ -744,8 +744,8 @@ def selfcheck():
     """파싱 로직 최소 검증. 의존성 없이 assert 만 씀."""
     # 네이밍 전략은 Spring 규칙과 정확히 같아야 함 (순진한 camel→snake 와 다름)
     assert spring_snake('createdAt') == 'created_at'
-    assert spring_snake('Meeting') == 'meeting'
-    assert spring_snake('MeetingParticipant') == 'meeting_participant'
+    assert spring_snake('Article') == 'article'
+    assert spring_snake('ArticleAuthor') == 'article_author'
     assert spring_snake('URLPath') == 'urlpath', spring_snake('URLPath')
 
     # javadoc 의 @param 이 어노테이션으로 새면 안 됨
@@ -766,10 +766,10 @@ def selfcheck():
     java = '''
     package x;
     import jakarta.persistence.*;
-    /** 모임 엔티티. @param 무시돼야 함 */
+    /** 게시글 엔티티. @param 무시돼야 함 */
     @Entity
-    @Table(name = "meetings")
-    public class Meeting {
+    @Table(name = "articles")
+    public class Article {
         private static final long serialVersionUID = 1L;
         @Id @GeneratedValue(strategy = GenerationType.UUID)
         private String id;
@@ -781,15 +781,15 @@ def selfcheck():
         private String scratch;
         @ManyToOne(fetch = FetchType.LAZY)
         @JoinColumn(name = "owner_id")
-        private Participant owner;
+        private Author owner;
         @ManyToMany
-        @JoinTable(name = "meeting_participants",
-            joinColumns = @JoinColumn(name = "meeting_id"),
-            inverseJoinColumns = @JoinColumn(name = "participant_id"))
-        private List<Participant> participants = new ArrayList<>();
+        @JoinTable(name = "article_authors",
+            joinColumns = @JoinColumn(name = "article_id"),
+            inverseJoinColumns = @JoinColumn(name = "author_id"))
+        private List<Author> authors = new ArrayList<>();
     }'''
     e = parse_entity_text(java)
-    assert e['table'] == 'meetings' and e['table_explicit']
+    assert e['table'] == 'articles' and e['table_explicit']
     cols = {c['name']: c for c in e['columns']}
     # static 상수와 @Transient 는 컬럼이 아님
     assert 'serial_version_uid' not in cols and 'scratch' not in cols
@@ -799,62 +799,62 @@ def selfcheck():
     assert 'created_at' in cols and not cols['created_at']['explicit']
     rels = {r['field']: r for r in e['relations']}
     assert rels['owner']['kind'] == 'ManyToOne' and rels['owner']['fk_column'] == 'owner_id'
-    assert rels['participants']['join_table'] == 'meeting_participants'
-    assert rels['participants']['target'] == 'Participant'
+    assert rels['authors']['join_table'] == 'article_authors'
+    assert rels['authors']['target'] == 'Author'
 
-    part = '''@Entity public class Participant {
+    part = '''@Entity public class Author {
         @Id private String id;
         private String name;
         @OneToMany(mappedBy = "owner")
-        private List<Meeting> owned;
+        private List<Article> owned;
     }'''
     p = parse_entity_text(part)
     # @Table 없으면 클래스명에서 유도
-    assert p['table'] == 'participant' and not p['table_explicit']
+    assert p['table'] == 'author' and not p['table_explicit']
 
     repos = [{
-        'file': 'x', 'name': 'MeetingRepository', 'targets': ['Meeting'],
+        'file': 'x', 'name': 'ArticleRepository', 'targets': ['Article'],
         'crud': True,
         'methods': [{'name': 'findAllByOrderByUpdatedAtDesc', 'query': None,
                      'native': False},
-                    {'name': 'deleteStale', 'query': 'DELETE FROM Meeting m',
+                    {'name': 'deleteStale', 'query': 'DELETE FROM Article m',
                      'native': False}],
     }]
     tables, table_of = build_index([e, p], repos)
-    assert table_of['Meeting'] == 'meetings'
+    assert table_of['Article'] == 'articles'
     # N:N 조인 테이블이 물리 테이블로 잡히고 FK 두 개를 가져야 함
-    jt = tables['meeting_participants']
+    jt = tables['article_authors']
     assert jt['kind'] == 'join_table'
-    assert {c['name'] for c in jt['columns']} == {'meeting_id', 'participant_id'}
+    assert {c['name'] for c in jt['columns']} == {'article_id', 'author_id'}
     # 단방향 @ManyToOne 의 FK 는 소유측 테이블에 있어야 함
-    assert 'owner_id' in {c['name'] for c in tables['meetings']['columns']}
-    assert tables['meetings']['joins'].get('participant') == {'owner_id'}
+    assert 'owner_id' in {c['name'] for c in tables['articles']['columns']}
+    assert tables['articles']['joins'].get('author') == {'owner_id'}
     # JpaRepository 상속 → CRUD 전체 열림
-    assert tables['meetings']['access'] == {'SELECT', 'INSERT', 'UPDATE', 'DELETE'}
+    assert tables['articles']['access'] == {'SELECT', 'INSERT', 'UPDATE', 'DELETE'}
     assert any('findAllByOrderByUpdatedAtDesc' in u
-               for u in tables['meetings']['used_by'])
+               for u in tables['articles']['used_by'])
     # JPQL 의 엔티티명이 테이블로 해석돼야 함
     assert any('deleteStale' in u and '@Query' in u
-               for u in tables['meetings']['used_by'])
+               for u in tables['articles']['used_by'])
 
     # 리포지토리 인터페이스 파싱 (제네릭에서 대상 엔티티 추출)
     rsrc = '''@Repository
-    public interface MeetingRepository extends JpaRepository<Meeting, String> {
+    public interface ArticleRepository extends JpaRepository<Article, String> {
         /** @return 목록 */
-        List<Meeting> findAllByOrderByUpdatedAtDesc();
-        @Query("SELECT m FROM Meeting m WHERE m.title = :t")
-        List<Meeting> search(String t);
+        List<Article> findAllByOrderByUpdatedAtDesc();
+        @Query("SELECT m FROM Article m WHERE m.title = :t")
+        List<Article> search(String t);
     }'''
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        Path(d, 'MeetingRepository.java').write_text(rsrc, encoding='utf-8')
+        Path(d, 'ArticleRepository.java').write_text(rsrc, encoding='utf-8')
         parsed = parse_repositories(Path(d))
     assert len(parsed) == 1, parsed
-    assert parsed[0]['targets'] == ['Meeting'] and parsed[0]['crud']
+    assert parsed[0]['targets'] == ['Article'] and parsed[0]['crud']
     names = {m['name'] for m in parsed[0]['methods']}
     assert 'findAllByOrderByUpdatedAtDesc' in names and 'search' in names
     q = next(m for m in parsed[0]['methods'] if m['name'] == 'search')
-    assert q['query'].startswith('SELECT m FROM Meeting m'), q['query']
+    assert q['query'].startswith('SELECT m FROM Article m'), q['query']
 
     # @MappedSuperclass 컬럼은 자식 테이블로 내려와야 함
     base = '''@MappedSuperclass public class BaseEntity {

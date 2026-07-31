@@ -38,14 +38,14 @@ claude
 
 > "이 프로젝트 테이블 구조 정리해줘"
 >
-> "dsu_prj_m 테이블 컬럼 바꾸면 어디가 깨져?"
+> "shop_order_m 테이블 컬럼 바꾸면 어디가 깨져?"
 
 ### 상황별로 뭘 물어보면 되나
 
 | 하고 싶은 것 | 이렇게 |
 |---|---|
 | 프로젝트에 뭐가 있는지 전체 파악 | 그냥 호출 |
-| 테이블 하나 고치기 전에 영향 범위 확인 | "`dsu_prj_m` 영향도 알려줘" |
+| 테이블 하나 고치기 전에 영향 범위 확인 | "`shop_order_m` 영향도 알려줘" |
 | 다른 도구에 넘길 데이터로 뽑기 | "json 으로 뽑아줘" |
 | MyBatis·JPA 가 섞여 있는데 한쪽만 보고 싶음 | "JPA 쪽만 봐줘" |
 
@@ -86,7 +86,7 @@ cd db-schema-map/plugins/orm-schema-map/skills/db-schema-map/scripts
 python3 schema_map.py ~/projects/my-spring-app
 
 # 특정 테이블 영향도 — 스키마 변경 전에 이것부터
-python3 schema_map.py ~/projects/my-spring-app --table dsu_prj_m
+python3 schema_map.py ~/projects/my-spring-app --table shop_order_m
 
 # 기계 판독용 JSON (원본 SQL / 엔티티 선언 포함)
 python3 schema_map.py ~/projects/my-spring-app --format json
@@ -152,45 +152,60 @@ python3 schema_map.py <프로젝트> | less
 
 ## 출력 예시
 
+아래는 예시용 샘플 프로젝트를 실제로 돌린 출력임.
+
 MyBatis 프로젝트:
 
 ```
-# DB 스키마 지도 — dsulveup
+# DB 스키마 지도 — sample-shop
 
-매퍼 16개 / 구문 97개 / 테이블 33개
+매퍼 3개 / 구문 12개 / 테이블 7개
 
 ## 신호
-- namespace FQCN: 16/16
+- namespace FQCN: 3/3
 - `${}` 문자열 치환: 0건
-- 관계 테이블 후보: dsu_chl_data_r, dsu_post_file_r, ...
+- 관계 테이블 후보: shop_order_item_r
 
-### `dsu_cd_dtl_m`  (INSERT/JOIN/SELECT/UPDATE)
-- 컬럼(쓰기 경로): cd_desc, cd_nm, cd_val, grp_cd_no, ...
-- 조인: dsu_cd_grp_m(grp_cd_no), dsu_chl_m(stat_cd_id=dtl_cd_id), ...
-- 사용처(25): DsuCdDAO.countDsuCdByUseYn, DsuCdDAO.insertDsuCd, ...
+### `shop_code_m`  (INSERT/JOIN/SELECT/UPDATE)
+- 컬럼(쓰기 경로): code_desc, code_nm, code_val, grp_no, mod_dt, reg_id, sort_ord
+- 조인: shop_code_grp_m(grp_no), shop_order_m(stat_code_id=code_id)
+- 사용처(5): CodeDAO.insertCode, CodeDAO.selectCodeById, CodeDAO.selectCodeList, ...
+
+### `shop_order_m`  (INSERT/SELECT/UPDATE)
+- 컬럼(쓰기 경로): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
+- 조인: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
+- 사용처(4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
 ```
 
 JPA 프로젝트:
 
 ```
-# DB 스키마 지도 (JPA) — server
+# DB 스키마 지도 (JPA) — sample-blog
 
-엔티티 3개 / 테이블 4개 / 리포지토리 3개
+엔티티 3개 / 테이블 4개 / 리포지토리 2개
 
 ## 신호
 - 테이블명 명시: 3/3
-- 컬럼명 명시: 3/19 — 나머지는 유도한 추정치
+- 컬럼명 명시: 3/12 — 나머지는 유도한 추정치
 - 네이밍 전략: 설정 없음 → Spring Boot 기본값 기준으로 유도함
-- ddl-auto: `update` — 엔티티가 곧 스키마라 이 지도가 실 DB와 일치함
-- EAGER 페치 2건 — N+1 위험: Participant.profile, Profile.participant
-- 관계 테이블(@JoinTable): meeting_participants
+- ddl-auto: `validate` — 엔티티가 곧 스키마라 이 지도가 실 DB와 일치함
+- EAGER 페치 1건 — N+1 위험: Article.author
+- 관계 테이블(@JoinTable): article_tags
 
-### `profiles`  (Profile — DELETE/INSERT/SELECT/UPDATE)
-- `id` — String, PK, 자동생성, 이름 유도
-- `image_url` — String, TEXT, 이름 유도
-- `participant_id` — FK→Participant
-- 관계: participants(participant_id)
-- 사용처(2): ProfileRepository.<CRUD 기본>, ProfileRepository.findByParticipantId
+### `articles`  (Article — DELETE/INSERT/SELECT/UPDATE)
+- `id` — Long, PK, 자동생성, 이름 유도
+- `title` — String, NOT NULL, len=200, 이름 유도
+- `content` — String, NOT NULL, TEXT, 이름 유도
+- `created_at` — LocalDateTime, 이름 유도
+- `author_id` — FK→Author
+- 관계: article_tags(article_id), authors(author_id)
+- 사용처(4): ArticleRepository.<CRUD 기본>, ArticleRepository.findAllByOrderByCreatedAtDesc, ...
+
+### `article_tags`  (join_table — 리포지토리 없음)
+- `article_id` — FK
+- `tag_id` — FK
+- 관계: articles(article_id), tags(tag_id)
+- 비고: @JoinTable — Article.tags
 ```
 
 ## 요구사항
