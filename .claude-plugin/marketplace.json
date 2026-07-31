@@ -1,6 +1,6 @@
 {
   "name": "koclam98-tools",
-  "owner": { "name": "찬혁", "url": "https://github.com/koclam98" },
+  "owner": { "name": "한칸", "url": "https://github.com/koclam98" },
   "plugins": [
     {
       "name": "mybatis-tools",

@@ -53,4 +53,4 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" --selfcheck
 
 ## 라이선스
 
-MIT
+MIT — Copyright (c) 2026 한칸. 전문은 [LICENSE](LICENSE) 참조.
