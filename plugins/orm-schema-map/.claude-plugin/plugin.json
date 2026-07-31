@@ -1,7 +1,7 @@
 {
   "name": "orm-schema-map",
   "description": "MyBatis / JPA 프로젝트 스키마 분석 도구 모음",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": { "name": "한칸", "url": "https://hankan.app" },
   "homepage": "https://hankan.app",
   "repository": "https://github.com/koclam98/db-schema-map",

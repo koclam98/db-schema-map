@@ -33,6 +33,11 @@ INCLUDE_RE = re.compile(r'<include\s+refid\s*=\s*"([^"]+)"\s*/?>', re.IGNORECASE
 TAG_RE = re.compile(r'<[^>]+>')
 COMMENT_RE = re.compile(r'<!--.*?-->', re.DOTALL)
 CDATA_RE = re.compile(r'<!\[CDATA\[(.*?)\]\]>', re.DOTALL)
+# 키워드를 생성하는 동적 태그들. restore_dynamic_keywords 참고
+DYN_SET_RE = re.compile(r'<set\s*>', re.IGNORECASE)
+DYN_WHERE_RE = re.compile(r'<where\s*>', re.IGNORECASE)
+DYN_TRIM_RE = re.compile(r'<trim\b([^>]*)>', re.IGNORECASE)
+PREFIX_ATTR_RE = re.compile(r'prefix\s*=\s*"([^"]*)"', re.IGNORECASE)
 
 FROM_RE = re.compile(r'\bFROM\s+([A-Za-z_][\w.]*)', re.IGNORECASE)
 JOIN_RE = re.compile(r'\bJOIN\s+([A-Za-z_][\w.]*)', re.IGNORECASE)
@@ -71,10 +76,30 @@ NOT_TABLE = {
 }
 
 
+def restore_dynamic_keywords(raw: str) -> str:
+    """`<set>`/`<where>`/`<trim>` 을 런타임에 만들어질 SQL 키워드로 되돌림.
+
+    이 태그들은 다른 태그와 달리 **키워드 자체를 생성**함. 그냥 지우면 두 군데가
+    깨짐:
+      1. `<set>` 이 사라지면 UPDATE SET 절 컬럼이 통째로 누락됨
+      2. `<where>` 가 사라지면 SET 절 파싱이 끝나는 지점을 못 찾아 조건절 컬럼
+         까지 쓰기 컬럼으로 오인함 (1번만 고치면 새로 생기는 문제)
+    """
+    raw = DYN_SET_RE.sub(' SET ', raw)
+    raw = DYN_WHERE_RE.sub(' WHERE ', raw)
+
+    def expand_trim(m):
+        p = PREFIX_ATTR_RE.search(m.group(1))
+        return ' %s ' % p.group(1) if p else ' '
+
+    return DYN_TRIM_RE.sub(expand_trim, raw)
+
+
 def strip_sql(raw: str) -> str:
     """XML 조각에서 순수 SQL 텍스트만 남김."""
     raw = COMMENT_RE.sub(' ', raw)
     raw = CDATA_RE.sub(r'\1', raw)
+    raw = restore_dynamic_keywords(raw)
     raw = TAG_RE.sub(' ', raw)
     return re.sub(r'\s+', ' ', raw)
 
@@ -316,6 +341,31 @@ def selfcheck():
     solo = parse_mapper_text('<mapper namespace="c.D"><select id="s">'
                              'SELECT 1 FROM x_m x, y_m y</select></mapper>')
     assert solo['statements'][0]['joins'] == []
+
+    # 동적 태그가 만들어내는 키워드 복원
+    dyn = parse_mapper_text('''<mapper namespace="c.D">
+      <update id="upd">UPDATE a_m
+        <set>
+          <if test="nm != null">nm = #{nm},</if>
+          mod_dt = CURRENT_TIMESTAMP
+        </set>
+        <where>del_yn = 'N' AND id = #{id}</where>
+      </update>
+      <update id="trm">UPDATE b_m
+        <trim prefix="SET" suffixOverrides=",">cd = #{cd},</trim>
+        WHERE bid = #{bid}</update>
+      <select id="sel">SELECT 1 FROM c_m <where>use_yn = 'Y'</where></select>
+    </mapper>''')
+    ids = {s['id']: s for s in dyn['statements']}
+    # <set> 안의 컬럼이 잡혀야 함 (이게 안 되면 UPDATE 전용 컬럼이 통째로 누락)
+    assert set(ids['upd']['columns']) == {'nm', 'mod_dt'}, ids['upd']['columns']
+    # <where> 안의 컬럼은 쓰기 컬럼이 아님. 경계가 무너지면 del_yn/id 가 섞임
+    assert 'del_yn' not in ids['upd']['columns']
+    assert 'id' not in ids['upd']['columns']
+    # <trim prefix="SET"> 도 SET 으로 취급
+    assert set(ids['trm']['columns']) == {'cd'}, ids['trm']['columns']
+    # SET 없는 SELECT 의 <where> 가 컬럼을 만들면 안 됨
+    assert ids['sel']['columns'] == [], ids['sel']['columns']
     print('selfcheck ok')
 
 

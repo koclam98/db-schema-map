@@ -6,7 +6,7 @@
       "name": "orm-schema-map",
       "source": "./plugins/orm-schema-map",
       "description": "MyBatis XML / JPA 엔티티에서 테이블 중심 스키마 지도를 추출. ORM 자동 감지, DB 접속 불필요",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": { "name": "한칸", "url": "https://hankan.app" },
       "homepage": "https://hankan.app",
       "repository": "https://github.com/koclam98/db-schema-map",
