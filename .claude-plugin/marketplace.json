@@ -1,0 +1,14 @@
+{
+  "name": "koclam98-tools",
+  "owner": { "name": "찬혁", "url": "https://github.com/koclam98" },
+  "plugins": [
+    {
+      "name": "mybatis-tools",
+      "source": "./plugins/mybatis-tools",
+      "description": "MyBatis XML에서 테이블 중심 스키마 지도를 추출. DB 접속 불필요",
+      "version": "1.0.0",
+      "license": "MIT",
+      "keywords": ["mybatis", "spring", "schema", "legacy", "onboarding"]
+    }
+  ]
+}
