@@ -1,249 +1,251 @@
 # orm-schema-map
 
-**MyBatis XML** 또는 **JPA/Hibernate 엔티티**만 읽어 테이블 중심 스키마 지도를 뽑는 Claude Code 플러그인. DB 접속 불필요.
+**English** | [한국어](README.ko.md)
 
-낯선 Spring 프로젝트에 진입할 때 "이 코드가 어떤 테이블을 쓰나"를 코드만 보고 답함. 프로젝트의 ORM 을 **자동 감지**해 알맞은 파서로 분기함.
+A Claude Code plugin that builds a table-centric schema map by reading only your **MyBatis XML** or **JPA/Hibernate entities**. No database connection required.
 
-- **도메인 지도** — 테이블 목록, 사용 빈도순 정렬, 관계(FK/조인) 그래프
-- **영향도 역조회** — 특정 테이블 스키마를 바꾸면 어느 DAO·Repository·구문이 깨지는지
-- **위험 신호** — 정적 분석 사각지대, 인젝션 위험, N+1 위험 지점
+When you land in an unfamiliar Spring project, it answers "which tables does this code actually touch?" from source alone. It **auto-detects** the project's ORM and dispatches to the right parser.
 
-## 설치
+- **Domain map** — table list sorted by usage frequency, plus a relationship (FK/join) graph
+- **Impact lookup** — if you change one table's schema, which DAOs, repositories, and statements break
+- **Signals** — static-analysis blind spots, injection risks, N+1 hotspots
+
+## Install
 
 ```
 /plugin marketplace add koclam98/db-schema-map
 /plugin install orm-schema-map@koclam98-tools
 ```
 
-## 사용
+## Usage
 
-### 처음 한 번만 따라하면 됨
+### Do this once and you're done
 
-**1. 분석할 프로젝트 폴더에서 Claude Code 를 켬**
+**1. Start Claude Code inside the project you want to analyze**
 
 ```bash
 cd ~/projects/my-spring-app
 claude
 ```
 
-**2. 이렇게 부름**
+**2. Call it**
 
 ```
 /orm-schema-map:db-schema-map
 ```
 
-**3. 끝.** MyBatis 인지 JPA 인지 알아서 판단하고 테이블 지도를 뽑아줌. 경로를 적어줄 필요 없고, DB 접속 정보도 필요 없음.
+**3. That's it.** It figures out whether the project is MyBatis or JPA and prints the table map. No paths to specify, no DB credentials.
 
-슬래시 명령을 외우기 싫으면 그냥 말로 해도 됨:
+If you'd rather not memorize the slash command, plain language works too:
 
-> "이 프로젝트 테이블 구조 정리해줘"
+> "Map out the table structure of this project"
 >
-> "shop_order_m 테이블 컬럼 바꾸면 어디가 깨져?"
+> "What breaks if I change a column on `shop_order_m`?"
 
-### 상황별로 뭘 물어보면 되나
+### What to ask, by situation
 
-| 하고 싶은 것 | 이렇게 |
+| What you want | How to ask |
 |---|---|
-| 프로젝트에 뭐가 있는지 전체 파악 | 그냥 호출 |
-| 테이블 하나 고치기 전에 영향 범위 확인 | "`shop_order_m` 영향도 알려줘" |
-| 다른 도구에 넘길 데이터로 뽑기 | "json 으로 뽑아줘" |
-| MyBatis·JPA 가 섞여 있는데 한쪽만 보고 싶음 | "JPA 쪽만 봐줘" |
+| Full picture of what's in the project | Just call it |
+| Check blast radius before touching a table | "Show me the impact of `shop_order_m`" |
+| Export for another tool | "Give it to me as JSON" |
+| MyBatis and JPA both present, want one side | "Only look at the JPA side" |
 
-### 결과 읽는 순서
+### How to read the output
 
-한 번에 다 읽지 말고 위에서부터 순서대로 보면 됨.
+Don't read it all at once. Go top to bottom.
 
-1. **신호 섹션** — 이 결과를 얼마나 믿을지부터 판정함. `${}` 나 QueryDSL 이 많으면 도구가 못 본 구멍이 있다는 뜻
-2. **상위 5개 테이블** — 사용처가 많은 순으로 정렬돼 있어서, 위 5개가 곧 이 시스템의 중심 도메인임
-3. **관계 테이블** — 도메인이 어떻게 이어지는지. 여기서 전체 그림이 나옴
-4. 그 다음에야 개별 파일 열기
+1. **Signals section** — tells you how much to trust the rest. Lots of `${}` or QueryDSL means the tool has blind spots
+2. **Top 5 tables** — sorted by number of call sites, so the top 5 *are* this system's core domain
+3. **Relationship tables** — how the domains connect. The big picture emerges here
+4. Only then start opening individual files
 
-지도를 한 번 뽑았으면 요약을 프로젝트의 `CLAUDE.md` 에 적어두면 다음부터 다시 안 뽑아도 됨.
+Once you've generated a map, paste the summary into the project's `CLAUDE.md` so you don't have to regenerate it next session.
 
-큰 프로젝트에서 출력이 컨텍스트를 얼마나 먹는지는 [토큰 소모량](TOKEN_COST.md) 에 규모별로 실측해 둠. 테이블 200개 이상이면 한 번 보고 시작할 것.
+For how much context the output eats on large projects, [Token cost](TOKEN_COST.md) has measurements by project size. If you have 200+ tables, read it before you start.
 
-### 한 프로젝트에 둘 다 있으면
+### When a project has both
 
-마이그레이션 중인 레거시에서 흔함. 양쪽 지도를 `<!-- ORM: mybatis -->` 같은 구분자와 함께 이어서 출력함.
+Common in legacy codebases mid-migration. It prints both maps back to back, separated by a marker like `<!-- ORM: mybatis -->`.
 
-### 터미널에서 직접 돌리기
+### Running it directly from the terminal
 
-Claude Code 없이 쓰거나 CI 에 걸고 싶을 때. 설치된 스크립트 위치는 이렇게 찾음:
+For use without Claude Code, or in CI. Find the installed script like this:
 
 ```bash
 find ~/.claude/plugins/cache/koclam98-tools -name schema_map.py
 ```
 
-또는 리포를 그냥 클론해도 됨:
+Or just clone the repo:
 
 ```bash
 git clone https://github.com/koclam98/db-schema-map.git
 cd db-schema-map/plugins/orm-schema-map/skills/db-schema-map/scripts
 ```
 
-찾은 경로를 `schema_map.py` 자리에 넣고:
+Substitute the path you found for `schema_map.py`:
 
 ```bash
-# 전체 스키마 지도 (ORM 자동 감지)
+# Full schema map (ORM auto-detected)
 python3 schema_map.py ~/projects/my-spring-app
 
-# 특정 테이블 영향도 — 스키마 변경 전에 이것부터
+# Impact of one table — run this before any schema change
 python3 schema_map.py ~/projects/my-spring-app --table shop_order_m
 
-# 기계 판독용 JSON (원본 SQL / 엔티티 선언 포함)
+# Machine-readable JSON (includes raw SQL / entity declarations)
 python3 schema_map.py ~/projects/my-spring-app --format json
 
-# 자동 감지 무시하고 강제 지정
+# Override auto-detection
 python3 schema_map.py ~/projects/my-spring-app --orm jpa
 
-# 파서 자체 검증
+# Self-check the parsers
 python3 schema_map.py --selfcheck
 ```
 
-출력이 길면 파일로 빼거나 페이저에 태울 것:
+If the output is long, redirect it to a file or pipe it to a pager:
 
 ```bash
-python3 schema_map.py <프로젝트> > schema-map.md
-python3 schema_map.py <프로젝트> | less
+python3 schema_map.py <project> > schema-map.md
+python3 schema_map.py <project> | less
 ```
 
-> `SKILL.md` 안에는 경로가 `${CLAUDE_PLUGIN_ROOT}` 로 적혀 있는데, 이건 Claude Code 가 스킬을 실행할 때만 채워주는 값임. **터미널에 그대로 붙여넣으면 빈 경로가 되니** 위처럼 실제 경로를 쓸 것.
+> `SKILL.md` writes the path as `${CLAUDE_PLUGIN_ROOT}`, which only Claude Code fills in at skill-execution time. **Pasting that straight into a terminal yields an empty path** — use a real path as shown above.
 
-## 업데이트
+## Updating
 
-새 버전을 받으려면 **두 단계**임. 마켓플레이스 카탈로그 갱신과 플러그인 갱신이 별개로 동작함.
+Getting a new version takes **two steps**. Refreshing the marketplace catalog and updating the plugin are separate operations.
 
 ```
 /plugin marketplace update koclam98-tools
 /plugin update orm-schema-map
 ```
 
-`/plugin update` 는 인자 없이 쓰면 설치된 플러그인 전부를 갱신함.
+`/plugin update` with no argument updates every installed plugin.
 
-### 이름이 네 개라 헷갈리는 지점
+### The four names that trip people up
 
-명령마다 넣어야 하는 이름이 달라서 아래를 참고할 것.
+Each command wants a different name. Use this table.
 
-| 자리 | 값 | 쓰이는 명령 |
+| Slot | Value | Used by |
 |---|---|---|
-| 리포(마켓플레이스 소스) | `koclam98/db-schema-map` | `marketplace add` |
-| 마켓플레이스명 | `koclam98-tools` | `install` 의 `@` 뒤, `marketplace update` |
-| 플러그인명 | `orm-schema-map` | `install`, `update` |
-| 스킬명 | `db-schema-map` | 실제 호출 (`/orm-schema-map:db-schema-map`) |
+| Repo (marketplace source) | `koclam98/db-schema-map` | `marketplace add` |
+| Marketplace name | `koclam98-tools` | after `@` in `install`, `marketplace update` |
+| Plugin name | `orm-schema-map` | `install`, `update` |
+| Skill name | `db-schema-map` | the actual call (`/orm-schema-map:db-schema-map`) |
 
-### 관리
+### Management
 
 ```
-/plugin                                       # 설치 목록·상태 확인
+/plugin                                       # list installed plugins and status
 /plugin uninstall orm-schema-map@koclam98-tools
-/plugin marketplace remove koclam98-tools     # 마켓플레이스 제거 (설치분도 같이 삭제됨)
+/plugin marketplace remove koclam98-tools     # removes the marketplace and anything installed from it
 ```
 
-터미널에서는 `/plugin ...` 대신 `claude plugin ...` 으로 동일하게 동작함.
+In a terminal, `claude plugin ...` works the same as `/plugin ...`.
 
-### 포크해서 고칠 때
+### Forking and modifying
 
-`plugin.json` 과 `marketplace.json` 의 `version` 을 **같이** 올려야 함. 값이 그대로면 Claude Code 가 "이미 최신"으로 보고 업데이트를 건너뜀.
+Bump the `version` in **both** `plugin.json` and `marketplace.json`. If either stays the same, Claude Code considers it already up to date and skips the update.
 
-로컬 경로를 마켓플레이스로 걸면 push 없이 테스트할 수 있음:
-
-```
-/plugin marketplace add ./                    # 리포 루트에서
-/plugin validate .                            # marketplace.json·plugin.json·SKILL.md 검증
-```
-
-## 출력 예시
-
-아래는 예시용 샘플 프로젝트를 실제로 돌린 출력임.
-
-MyBatis 프로젝트:
+Point the marketplace at a local path to test without pushing:
 
 ```
-# DB 스키마 지도 — sample-shop
+/plugin marketplace add ./                    # from the repo root
+/plugin validate .                            # validates marketplace.json, plugin.json, SKILL.md
+```
 
-매퍼 3개 / 구문 12개 / 테이블 7개
+## Sample output
 
-## 신호
+Real output from running it against sample projects.
+
+A MyBatis project:
+
+```
+# DB Schema Map — sample-shop
+
+3 mappers / 12 statements / 7 tables
+
+## Signals
 - namespace FQCN: 3/3
-- `${}` 문자열 치환: 0건
-- 관계 테이블 후보: shop_order_item_r
+- `${}` string substitution: 0
+- Relationship table candidates: shop_order_item_r
 
 ### `shop_code_m`  (INSERT/JOIN/SELECT/UPDATE)
-- 컬럼(쓰기 경로): code_desc, code_nm, code_val, grp_no, mod_dt, reg_id, sort_ord
-- 조인: shop_code_grp_m(grp_no), shop_order_m(stat_code_id=code_id)
-- 사용처(5): CodeDAO.insertCode, CodeDAO.selectCodeById, CodeDAO.selectCodeList, ...
+- Columns (write path): code_desc, code_nm, code_val, grp_no, mod_dt, reg_id, sort_ord
+- Joins: shop_code_grp_m(grp_no), shop_order_m(stat_code_id=code_id)
+- Call sites (5): CodeDAO.insertCode, CodeDAO.selectCodeById, CodeDAO.selectCodeList, ...
 
 ### `shop_order_m`  (INSERT/SELECT/UPDATE)
-- 컬럼(쓰기 경로): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
-- 조인: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
-- 사용처(4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
+- Columns (write path): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
+- Joins: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
+- Call sites (4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
 ```
 
-JPA 프로젝트:
+A JPA project:
 
 ```
-# DB 스키마 지도 (JPA) — sample-blog
+# DB Schema Map (JPA) — sample-blog
 
-엔티티 3개 / 테이블 4개 / 리포지토리 2개
+3 entities / 4 tables / 2 repositories
 
-## 신호
-- 테이블명 명시: 3/3
-- 컬럼명 명시: 3/12 — 나머지는 유도한 추정치
-- 네이밍 전략: 설정 없음 → Spring Boot 기본값 기준으로 유도함
-- ddl-auto: `validate` — 엔티티가 곧 스키마라 이 지도가 실 DB와 일치함
-- EAGER 페치 1건 — N+1 위험: Article.author
-- 관계 테이블(@JoinTable): article_tags
+## Signals
+- Explicit table names: 3/3
+- Explicit column names: 3/12 — the rest are derived estimates
+- Naming strategy: not configured → derived using the Spring Boot default
+- ddl-auto: `validate` — entities are the schema, so this map matches the real DB
+- 1 EAGER fetch — N+1 risk: Article.author
+- Join table (@JoinTable): article_tags
 
 ### `articles`  (Article — DELETE/INSERT/SELECT/UPDATE)
-- `id` — Long, PK, 자동생성, 이름 유도
-- `title` — String, NOT NULL, len=200, 이름 유도
-- `content` — String, NOT NULL, TEXT, 이름 유도
-- `created_at` — LocalDateTime, 이름 유도
+- `id` — Long, PK, generated, name derived
+- `title` — String, NOT NULL, len=200, name derived
+- `content` — String, NOT NULL, TEXT, name derived
+- `created_at` — LocalDateTime, name derived
 - `author_id` — FK→Author
-- 관계: article_tags(article_id), authors(author_id)
-- 사용처(4): ArticleRepository.<CRUD 기본>, ArticleRepository.findAllByOrderByCreatedAtDesc, ...
+- Relations: article_tags(article_id), authors(author_id)
+- Call sites (4): ArticleRepository.<CRUD defaults>, ArticleRepository.findAllByOrderByCreatedAtDesc, ...
 
-### `article_tags`  (join_table — 리포지토리 없음)
+### `article_tags`  (join_table — no repository)
 - `article_id` — FK
 - `tag_id` — FK
-- 관계: articles(article_id), tags(tag_id)
-- 비고: @JoinTable — Article.tags
+- Relations: articles(article_id), tags(tag_id)
+- Note: @JoinTable — Article.tags
 ```
 
-## 요구사항
+## Requirements
 
-- **Python 3.8 이상**
-- 외부 의존성 없음. 표준 라이브러리만 사용
+- **Python 3.8+**
+- No external dependencies. Standard library only
 
-3.8 / 3.9 / 3.10 / 3.11 / 3.13 / 3.14 에서 실제로 실행해 검증했고, 여섯 버전 모두 출력이 바이트 단위로 동일함. 3.8 미만이면 알아볼 수 있는 메시지를 내고 종료함.
+Verified by actually running on 3.8 / 3.9 / 3.10 / 3.11 / 3.13 / 3.14 — output is byte-identical across all six. Below 3.8 it exits with a readable message.
 
-## 한계
+## Limitations
 
-정직하게 적음. 이 도구는 컴파일러가 아니라 정규식 + 스캔 기반임.
+Stated honestly. This is regex and scanning, not a compiler.
 
-**공통**
-- MyBatis / JPA 전용. 그 외 ORM 은 지원 안 함
-- FK 제약·인덱스·실제 컬럼 타입을 DB에서 확인하진 않음
+**Both**
+- MyBatis and JPA only. No other ORMs
+- Does not verify FK constraints, indexes, or real column types against a database
 
 **MyBatis**
-- 서브쿼리 별칭이 테이블로 오인될 수 있음 (알려진 SQL 키워드는 필터함)
-- 조인은 **별칭이 붙은 ON 절만** 잡음. WHERE 절 암묵 조인·별칭 없는 조인은 누락
-- 컬럼은 쓰기 경로(INSERT 컬럼, UPDATE SET)에서만 수집. SELECT 절은 제외
-- `${}`로 테이블명을 조립하면 테이블 추출 자체가 불가 — 신호 섹션의 사용처를 수동 확인할 것
+- Subquery aliases can be mistaken for tables (known SQL keywords are filtered out)
+- Joins are only caught in **aliased ON clauses**. Implicit WHERE-clause joins and unaliased joins are missed
+- Columns are collected from write paths only (INSERT columns, UPDATE SET). SELECT lists are excluded
+- If a table name is assembled with `${}`, table extraction is impossible — check those call sites manually via the Signals section
 
 **JPA**
-- `@Table`/`@Column` 의 `name` 을 생략하면 실제 이름이 소스에 없음. Spring Boot 기본 전략(`SpringPhysicalNamingStrategy`)을 복제해 유도하지만 **추정치**임. 커스텀 전략이 설정돼 있으면 신호 섹션이 경고함
-- **QueryDSL / Criteria API / Specification 쿼리는 안 잡힘.** 건수만 사각지대로 표시함
-- 깊게 중첩된 제네릭 필드 타입은 놓칠 수 있음
-- 상속은 `@MappedSuperclass` 와 `SINGLE_TABLE` 만 병합 처리함
-- Flyway/Liquibase 마이그레이션이 있으면 그쪽이 진짜 DDL 임 — 감지되면 신호 섹션이 알려줌
+- Omitting `name` on `@Table`/`@Column` means the real name isn't in the source. It replicates the Spring Boot default strategy (`SpringPhysicalNamingStrategy`) to derive one, but it's an **estimate**. If a custom strategy is configured, the Signals section warns you
+- **QueryDSL / Criteria API / Specification queries are not detected.** Only their count is reported as a blind spot
+- Deeply nested generic field types can be missed
+- Inheritance is merged for `@MappedSuperclass` and `SINGLE_TABLE` only
+- If Flyway/Liquibase migrations exist, those are the real DDL — the Signals section says so when detected
 
-## 만든 사람
+## Author
 
-**한칸** — [hankan.app](https://hankan.app)
+**한칸 (Hankan)** — [hankan.app](https://hankan.app)
 
-작업한 내용들을 여기에 정리해 두고 있음.
+Where I write up what I've been building.
 
-## 라이선스
+## License
 
-MIT — Copyright (c) 2026 한칸. 전문은 [LICENSE](LICENSE) 참조.
+MIT — Copyright (c) 2026 한칸. See [LICENSE](LICENSE) for the full text.
