@@ -1,95 +1,97 @@
-# 토큰 소모량
+# Token cost
 
-이 플러그인을 Claude Code 에서 한 번 호출하면 컨텍스트를 얼마나 먹는지 실측한 값임.
-프로젝트 규모에 따라 크게 갈리므로 규모별 예시를 같이 적음.
+**English** | [한국어](TOKEN_COST.ko.md)
 
-## 요약
+Measured numbers for how much context one call to this plugin consumes inside Claude Code.
+It varies a lot with project size, so examples are given per size tier.
 
-| 프로젝트 규모 | MyBatis | JPA |
+## Summary
+
+| Project size | MyBatis | JPA |
 |---|---|---|
-| 소형 (테이블 15개) | ~1.2k 토큰 | ~3k 토큰 |
-| 중형 (60개) | ~8k 토큰 | ~12k 토큰 |
-| 대형 (200개) | ~35k 토큰 | ~40k 토큰 |
-| 초대형 (500개) | ~119k 토큰 | — |
+| Small (15 tables) | ~1.2k tokens | ~3k tokens |
+| Medium (60) | ~8k tokens | ~12k tokens |
+| Large (200) | ~35k tokens | ~40k tokens |
+| Very large (500) | ~119k tokens | — |
 
-여기에 스킬 자체 로드 비용 **~2.4k 토큰**(`SKILL.md` + Bash 호출 1회)이 매번 더해짐.
+On top of that, the skill's own load cost of **~2.4k tokens** (`SKILL.md` + one Bash call) applies every time.
 
-## 고정 비용
+## Fixed cost
 
-| 항목 | 토큰 |
+| Item | Tokens |
 |---|---|
-| `SKILL.md` 로드 | ~2.3k |
-| Bash 호출 1회 | ~0.1k |
+| Loading `SKILL.md` | ~2.3k |
+| One Bash call | ~0.1k |
 
-스킬을 호출하는 순간 무조건 드는 비용임. 실제 지도 출력은 여기에 얹힘.
+You pay this the moment you invoke the skill. The actual map output stacks on top.
 
-## MyBatis — 전체 지도
+## MyBatis — full map
 
-| 규모 | 테이블 / 매퍼 / SQL 구문 | 출력 크기 | 토큰 |
+| Size | Tables / mappers / SQL statements | Output size | Tokens |
 |---|---|---|---|
-| 소형 | 15 / 8 / 48 | 3.2KB | ~1.2k |
-| 중형 | 60 / 40 / 480 | 22KB | ~8k |
-| 대형 | 200 / 150 / 2,250 | 98KB | ~35k |
-| 초대형 | 500 / 400 / 8,000 | 340KB | ~119k |
+| Small | 15 / 8 / 48 | 3.2KB | ~1.2k |
+| Medium | 60 / 40 / 480 | 22KB | ~8k |
+| Large | 200 / 150 / 2,250 | 98KB | ~35k |
+| Very large | 500 / 400 / 8,000 | 340KB | ~119k |
 
-**어림 공식: SQL 구문 1개 ≈ 15 토큰**
+**Rule of thumb: 1 SQL statement ≈ 15 tokens**
 
-테이블 수가 아니라 **구문 수**가 비용을 지배함. 각 테이블의 `사용처` 줄에 구문 ID 가 전부 나열되기 때문임.
-테이블 200개짜리라도 구문이 500개뿐이면 ~8k 수준으로 끝남.
+Cost is driven by **statement count**, not table count, because every table's `call sites` line lists all of its statement IDs.
+A project with 200 tables but only 500 statements lands around ~8k.
 
-## JPA — 전체 지도
+## JPA — full map
 
-| 규모 | 엔티티 | 출력 크기 | 토큰 |
+| Size | Entities | Output size | Tokens |
 |---|---|---|---|
-| 소형 | 15 | 9KB | ~3k |
-| 중형 | 60 | 35KB | ~12k |
-| 대형 | 200 | 117KB | ~40k |
+| Small | 15 | 9KB | ~3k |
+| Medium | 60 | 35KB | ~12k |
+| Large | 200 | 117KB | ~40k |
 
-**어림 공식: 엔티티 1개 ≈ 200 토큰** (엔티티당 컬럼 8개 기준)
+**Rule of thumb: 1 entity ≈ 200 tokens** (assuming 8 columns per entity)
 
-JPA 쪽이 테이블당 더 비쌈. 컬럼마다 타입·PK·NOT NULL·길이까지 출력하기 때문임.
-컬럼이 많은 엔티티(20개 이상)가 흔한 프로젝트라면 위 값의 2배 이상을 잡을 것.
+JPA costs more per table because every column prints its type, PK flag, NOT NULL, and length.
+If wide entities (20+ columns) are common in your project, budget at least double the numbers above.
 
-## 비용을 줄이는 경로
+## Ways to cut the cost
 
-| 모드 | 토큰 | 쓸 때 |
+| Mode | Tokens | When to use |
 |---|---|---|
-| `--table <이름>` | 60 ~ 250 | 테이블 하나의 영향 범위만 필요할 때. 전체 지도의 **1/200 비용** |
-| 전체 지도 | 위 표 참조 | 프로젝트 첫 진입, 도메인 파악 |
-| `--format json` | 전체 지도의 **약 15배** | 컨텍스트에 넣지 말 것 (아래 참조) |
+| `--table <name>` | 60 – 250 | When you only need one table's blast radius. **1/200th** the cost of a full map |
+| Full map | See tables above | First entry into a project, understanding the domain |
+| `--format json` | Roughly **15×** a full map | Don't put it in context (see below) |
 
-### `--format json` 주의
+### A warning about `--format json`
 
-원본 SQL 과 엔티티 선언 전량이 들어가 있어서 사람이 읽을 크기가 아님.
+It contains every raw SQL statement and entity declaration in full — not a human-readable size.
 
-| 규모 | JSON 크기 |
+| Size | JSON size |
 |---|---|
-| 소형 | 38KB |
-| 중형 | 327KB |
-| 대형 | 1.5MB |
-| 초대형 | 5.3MB |
+| Small | 38KB |
+| Medium | 327KB |
+| Large | 1.5MB |
+| Very large | 5.3MB |
 
-다른 도구에 넘길 파일로만 쓰고, 컨텍스트에 직접 태우지 말 것:
+Use it only as a file to hand to another tool. Never pipe it straight into context:
 
 ```bash
-python3 schema_map.py <프로젝트> --format json > schema.json
+python3 schema_map.py <project> --format json > schema.json
 ```
 
-## 실무 권장
+## Practical guidance
 
-- **대형(테이블 200개) 이상** — 전체 지도 1회가 컨텍스트의 상당 부분을 먹음. **한 번만 뽑고 요약을 프로젝트 `CLAUDE.md` 에 박아둘 것.** 그러면 다음 세션부터 재호출이 필요 없음
-- **초대형(500개)** — 전체 지도가 ~119k 토큰. 컨텍스트 절반 이상이 날아감. 처음부터 `--table` 반복 조회가 맞음
-- **스키마 변경 전 영향도 확인** — 항상 `--table`. 전체 지도를 뽑을 이유가 없음
-- **터미널 사용** — 컨텍스트 비용이 아예 0임. 큰 프로젝트는 파일로 빼서 보는 편이 나음
+- **Large (200+ tables)** — one full map eats a sizable chunk of context. **Generate it once and paste the summary into the project's `CLAUDE.md`.** Later sessions then never need to regenerate it
+- **Very large (500)** — a full map is ~119k tokens, over half your context gone. Use repeated `--table` lookups from the start
+- **Checking impact before a schema change** — always `--table`. There's no reason to generate the full map
+- **From the terminal** — context cost is zero. For big projects, redirecting to a file is the better read
 
 ```bash
-python3 schema_map.py <프로젝트> > schema-map.md
+python3 schema_map.py <project> > schema-map.md
 ```
 
-## 측정 방법
+## How this was measured
 
-합성 MyBatis 매퍼 / JPA 엔티티를 규모별로 생성해 실제 `schema_map.py` 를 돌리고,
-출력 문자 수를 한글 1.3 토큰/자, ASCII 3 자/토큰으로 환산함.
+Synthetic MyBatis mappers and JPA entities were generated per size tier, `schema_map.py` was run for real
+against them, and the output character count was converted at 1.3 tokens per Korean character and 3 ASCII characters per token.
 
-실제 프로젝트는 SQL 길이·컬럼 수·네이밍 길이 편차 때문에 **±30% 정도 흔들림**.
-정확한 값이 필요하면 터미널에서 출력을 파일로 뽑아 크기를 직접 확인할 것.
+Real projects swing about **±30%** because of variance in SQL length, column count, and naming length.
+If you need an exact figure, dump the output to a file from the terminal and check its size directly.
