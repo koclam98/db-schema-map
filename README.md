@@ -11,7 +11,7 @@ MyBatis XML 매퍼만 읽어 **테이블 중심 스키마 지도**를 뽑는 Cla
 ## 설치
 
 ```
-/plugin marketplace add koclam98/<REPO_NAME>   # TODO: 리포 생성 후 실제 이름으로 교체
+/plugin marketplace add koclam98/db-schema-map
 /plugin install mybatis-tools@koclam98-tools
 ```
 
