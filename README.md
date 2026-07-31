@@ -10,6 +10,27 @@ When you land in an unfamiliar Spring project, it answers "which tables does thi
 - **Impact lookup** — if you change one table's schema, which DAOs, repositories, and statements break
 - **Signals** — static-analysis blind spots, injection risks, N+1 hotspots
 
+```console
+$ cd ~/projects/my-spring-app && claude
+> /orm-schema-map:db-schema-map
+
+# DB Schema Map — sample-shop
+
+3 mappers / 12 statements / 7 tables
+
+## Signals
+- namespace FQCN: 3/3
+- `${}` string substitution: 0
+- Relationship table candidates: shop_order_item_r
+
+### `shop_order_m`  (INSERT/SELECT/UPDATE)
+- Columns (write path): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
+- Joins: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
+- Call sites (4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
+```
+
+No DB credentials, no config, no path arguments.
+
 ## Install
 
 ```

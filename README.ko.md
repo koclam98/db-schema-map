@@ -10,6 +10,27 @@
 - **영향도 역조회** — 특정 테이블 스키마를 바꾸면 어느 DAO·Repository·구문이 깨지는지
 - **위험 신호** — 정적 분석 사각지대, 인젝션 위험, N+1 위험 지점
 
+```console
+$ cd ~/projects/my-spring-app && claude
+> /orm-schema-map:db-schema-map
+
+# DB Schema Map — sample-shop
+
+3 mappers / 12 statements / 7 tables
+
+## Signals
+- namespace FQCN: 3/3
+- `${}` string substitution: 0
+- Relationship table candidates: shop_order_item_r
+
+### `shop_order_m`  (INSERT/SELECT/UPDATE)
+- Columns (write path): member_id, mod_dt, order_no, reg_id, stat_code_id, total_amt
+- Joins: shop_code_m(stat_code_id=code_id), shop_member_m(member_id), shop_order_item_r(order_id)
+- Call sites (4): OrderDAO.insertOrder, OrderDAO.selectOrderDetail, ...
+```
+
+DB 접속 정보도, 설정도, 경로 인자도 필요 없음.
+
 ## 설치
 
 ```
