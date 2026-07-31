@@ -17,30 +17,95 @@
 
 ## 사용
 
+### 처음 한 번만 따라하면 됨
+
+**1. 분석할 프로젝트 폴더에서 Claude Code 를 켬**
+
+```bash
+cd ~/projects/my-spring-app
+claude
+```
+
+**2. 이렇게 부름**
+
 ```
 /orm-schema-map:db-schema-map
 ```
 
-스킬이 알아서 프로젝트 루트를 잡아 스크립트를 돌림. 직접 돌리려면:
+**3. 끝.** MyBatis 인지 JPA 인지 알아서 판단하고 테이블 지도를 뽑아줌. 경로를 적어줄 필요 없고, DB 접속 정보도 필요 없음.
+
+슬래시 명령을 외우기 싫으면 그냥 말로 해도 됨:
+
+> "이 프로젝트 테이블 구조 정리해줘"
+>
+> "dsu_prj_m 테이블 컬럼 바꾸면 어디가 깨져?"
+
+### 상황별로 뭘 물어보면 되나
+
+| 하고 싶은 것 | 이렇게 |
+|---|---|
+| 프로젝트에 뭐가 있는지 전체 파악 | 그냥 호출 |
+| 테이블 하나 고치기 전에 영향 범위 확인 | "`dsu_prj_m` 영향도 알려줘" |
+| 다른 도구에 넘길 데이터로 뽑기 | "json 으로 뽑아줘" |
+| MyBatis·JPA 가 섞여 있는데 한쪽만 보고 싶음 | "JPA 쪽만 봐줘" |
+
+### 결과 읽는 순서
+
+한 번에 다 읽지 말고 위에서부터 순서대로 보면 됨.
+
+1. **신호 섹션** — 이 결과를 얼마나 믿을지부터 판정함. `${}` 나 QueryDSL 이 많으면 도구가 못 본 구멍이 있다는 뜻
+2. **상위 5개 테이블** — 사용처가 많은 순으로 정렬돼 있어서, 위 5개가 곧 이 시스템의 중심 도메인임
+3. **관계 테이블** — 도메인이 어떻게 이어지는지. 여기서 전체 그림이 나옴
+4. 그 다음에야 개별 파일 열기
+
+지도를 한 번 뽑았으면 요약을 프로젝트의 `CLAUDE.md` 에 적어두면 다음부터 다시 안 뽑아도 됨.
+
+### 한 프로젝트에 둘 다 있으면
+
+마이그레이션 중인 레거시에서 흔함. 양쪽 지도를 `<!-- ORM: mybatis -->` 같은 구분자와 함께 이어서 출력함.
+
+### 터미널에서 직접 돌리기
+
+Claude Code 없이 쓰거나 CI 에 걸고 싶을 때. 설치된 스크립트 위치는 이렇게 찾음:
+
+```bash
+find ~/.claude/plugins/cache/koclam98-tools -name schema_map.py
+```
+
+또는 리포를 그냥 클론해도 됨:
+
+```bash
+git clone https://github.com/koclam98/db-schema-map.git
+cd db-schema-map/plugins/orm-schema-map/skills/db-schema-map/scripts
+```
+
+찾은 경로를 `schema_map.py` 자리에 넣고:
 
 ```bash
 # 전체 스키마 지도 (ORM 자동 감지)
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <프로젝트루트>
+python3 schema_map.py ~/projects/my-spring-app
 
 # 특정 테이블 영향도 — 스키마 변경 전에 이것부터
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --table dsu_prj_m
+python3 schema_map.py ~/projects/my-spring-app --table dsu_prj_m
 
 # 기계 판독용 JSON (원본 SQL / 엔티티 선언 포함)
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --format json
+python3 schema_map.py ~/projects/my-spring-app --format json
 
 # 자동 감지 무시하고 강제 지정
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --orm jpa
+python3 schema_map.py ~/projects/my-spring-app --orm jpa
 
-# 파서 자체 검증 (양쪽 파서 모두)
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" --selfcheck
+# 파서 자체 검증
+python3 schema_map.py --selfcheck
 ```
 
-한 프로젝트에 MyBatis 와 JPA 가 둘 다 있으면(마이그레이션 중인 레거시에서 흔함) 양쪽 지도를 이어서 출력함.
+출력이 길면 파일로 빼거나 페이저에 태울 것:
+
+```bash
+python3 schema_map.py <프로젝트> > schema-map.md
+python3 schema_map.py <프로젝트> | less
+```
+
+> `SKILL.md` 안에는 경로가 `${CLAUDE_PLUGIN_ROOT}` 로 적혀 있는데, 이건 Claude Code 가 스킬을 실행할 때만 채워주는 값임. **터미널에 그대로 붙여넣으면 빈 경로가 되니** 위처럼 실제 경로를 쓸 것.
 
 ## 업데이트
 
