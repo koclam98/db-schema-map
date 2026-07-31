@@ -12,6 +12,9 @@ MyBatis 경로가 SQL 문자열을 훑어 테이블을 "추측"하는 것과 달
 
 진입점은 schema_map.py 임. 이 모듈은 JPA 경로만 담당함.
 """
+# `str | None` 어노테이션을 문자열로 지연 평가시켜 3.10 미만에서도 돌게 함.
+from __future__ import annotations
+
 import json
 import re
 import sys

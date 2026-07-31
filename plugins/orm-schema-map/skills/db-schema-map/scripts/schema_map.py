@@ -13,6 +13,14 @@ import argparse
 import sys
 from pathlib import Path
 
+MIN_PYTHON = (3, 8)
+if sys.version_info < MIN_PYTHON:
+    # 여기서 걸러야 파서 모듈을 import 하다 알 수 없는 에러로 죽는 걸 막음
+    sys.stderr.write(
+        'Python %d.%d 이상이 필요함 (현재 %d.%d).\n'
+        % (MIN_PYTHON + sys.version_info[:2]))
+    raise SystemExit(1)
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import jpa_parser  # noqa: E402

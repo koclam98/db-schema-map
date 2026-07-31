@@ -37,7 +37,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" <루트> --orm jpa
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" --selfcheck
 ```
 
-의존성 없음. Python 3.10+ 표준 라이브러리만 씀.
+의존성 없음. Python 3.8+ 표준 라이브러리만 씀 (3.8~3.14 실행 검증됨).
 
 한 프로젝트에 MyBatis 와 JPA 가 **둘 다** 있으면(마이그레이션 중인 레거시에서 흔함) 양쪽 지도를 `<!-- ORM: xxx -->` 구분자와 함께 이어서 출력함.
 

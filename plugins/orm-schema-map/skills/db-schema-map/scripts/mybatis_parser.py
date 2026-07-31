@@ -6,6 +6,10 @@ DB 접속 없이 코드만 읽음. "DB에 뭐가 있나"가 아니라 "코드가
 
 진입점은 schema_map.py 임. 이 모듈은 MyBatis 경로만 담당함.
 """
+# `dict | None` 어노테이션을 문자열로 지연 평가시켜 3.10 미만에서도 돌게 함.
+# 이거 없으면 PEP 604 유니온이 함수 정의 시점에 평가돼 3.10+ 를 강제함.
+from __future__ import annotations
+
 import json
 import re
 import sys
