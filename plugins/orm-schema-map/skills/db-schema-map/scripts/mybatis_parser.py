@@ -3,8 +3,9 @@
 
 DB 접속 없이 코드만 읽음. "DB에 뭐가 있나"가 아니라 "코드가 뭘 쓰나"를 답함.
 유지보수 진입 시 도메인 구조 파악 + 스키마 변경 영향도 조회가 목적임.
+
+진입점은 schema_map.py 임. 이 모듈은 MyBatis 경로만 담당함.
 """
-import argparse
 import json
 import re
 import sys
@@ -314,33 +315,26 @@ def selfcheck():
     print('selfcheck ok')
 
 
-def main():
-    ap = argparse.ArgumentParser(description='MyBatis XML → 테이블 중심 스키마 지도')
-    ap.add_argument('root', nargs='?', default='.', help='프로젝트 루트')
-    ap.add_argument('--format', choices=['md', 'json'], default='md')
-    ap.add_argument('--table', help='특정 테이블만 조회 (역방향 영향도)')
-    ap.add_argument('--selfcheck', action='store_true')
-    args = ap.parse_args()
+def detect(root: Path) -> int:
+    """이 프로젝트에 MyBatis 매퍼가 몇 개나 있는지. 디스패처가 ORM 판정에 씀."""
+    return len(find_mappers(root))
 
-    if args.selfcheck:
-        selfcheck()
-        return
 
-    root = Path(args.root).resolve()
+def run(root: Path, fmt: str, table: str | None) -> int:
     paths = find_mappers(root)
     if not paths:
         print(f'매퍼 XML 없음: {root}', file=sys.stderr)
-        sys.exit(1)
+        return 1
 
     mappers = [m for m in (parse_mapper(p) for p in paths) if m]
     tables = build_index(mappers)
 
-    if args.table:
-        key = args.table.lower()
+    if table:
+        key = table.lower()
         if key not in tables:
             near = [t for t in tables if key in t]
             print(f'`{key}` 없음.' + (f' 유사: {", ".join(near)}' if near else ''))
-            sys.exit(1)
+            return 1
         v = tables[key]
         print(f'# `{key}` 영향도\n')
         print(f'- 접근: {"/".join(sorted(v["access"]))}')
@@ -352,10 +346,7 @@ def main():
         print(f'\n## 이 테이블을 건드리는 구문 {len(set(v["used_by"]))}개\n')
         for u in sorted(set(v['used_by'])):
             print(f'- `{u}`')
-        return
+        return 0
 
-    print(report(root, mappers, tables, args.format))
-
-
-if __name__ == '__main__':
-    main()
+    print(report(root, mappers, tables, fmt))
+    return 0

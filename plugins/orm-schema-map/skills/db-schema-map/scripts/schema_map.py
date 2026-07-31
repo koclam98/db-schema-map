@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""ORM 스키마 지도 — 프로젝트의 ORM 을 감지해 알맞은 파서로 넘김.
+
+DB 접속 없이 코드만 읽음. "DB에 뭐가 있나"가 아니라 "코드가 뭘 쓰나"를 답함.
+유지보수 진입 시 도메인 구조 파악 + 스키마 변경 영향도 조회가 목적임.
+
+  MyBatis XML  → mybatis_parser
+  JPA/Hibernate → jpa_parser
+
+둘 다 있으면(마이그레이션 중인 레거시에서 흔함) 양쪽을 순서대로 출력함.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import jpa_parser  # noqa: E402
+import mybatis_parser  # noqa: E402
+
+PARSERS = {'mybatis': mybatis_parser, 'jpa': jpa_parser}
+
+
+def detect(root: Path) -> list:
+    """어떤 ORM 이 쓰였는지 판정. 증거(파일 수)가 있는 것만 돌려줌."""
+    return [name for name, mod in PARSERS.items() if mod.detect(root) > 0]
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description='MyBatis/JPA → 테이블 중심 스키마 지도')
+    ap.add_argument('root', nargs='?', default='.', help='프로젝트 루트')
+    ap.add_argument('--format', choices=['md', 'json'], default='md')
+    ap.add_argument('--table', help='특정 테이블만 조회 (역방향 영향도)')
+    ap.add_argument('--orm', choices=['auto', 'mybatis', 'jpa'], default='auto',
+                    help='자동 감지 결과를 무시하고 특정 파서를 강제')
+    ap.add_argument('--selfcheck', action='store_true')
+    args = ap.parse_args()
+
+    if args.selfcheck:
+        for name, mod in PARSERS.items():
+            print(f'[{name}] ', end='')
+            mod.selfcheck()
+        return
+
+    root = Path(args.root).resolve()
+    if not root.is_dir():
+        print(f'디렉토리 아님: {root}', file=sys.stderr)
+        sys.exit(1)
+
+    targets = [args.orm] if args.orm != 'auto' else detect(root)
+    if not targets:
+        print(f'MyBatis 매퍼도 JPA 엔티티도 없음: {root}\n'
+              f'(JPA/MyBatis 전용 도구임. 다른 ORM 은 지원 안 함)', file=sys.stderr)
+        sys.exit(1)
+
+    # 한 프로젝트에 둘 다 있으면 어느 쪽 결과인지 밝히고 이어붙임
+    show_header = len(targets) > 1 and args.format == 'md'
+    codes = []
+    for i, name in enumerate(targets):
+        if show_header:
+            print(('\n' if i else '') + f'<!-- ORM: {name} -->')
+        codes.append(PARSERS[name].run(root, args.format, args.table))
+
+    # --table 은 한쪽에만 있는 게 정상이라, 하나라도 찾았으면 성공으로 침
+    sys.exit(0 if 0 in codes else 1)
+
+
+if __name__ == '__main__':
+    main()
