@@ -2,6 +2,8 @@
   "name": "mybatis-tools",
   "description": "MyBatis 프로젝트 분석 도구 모음",
   "version": "1.0.0",
-  "author": { "name": "한칸", "url": "https://github.com/koclam98" },
+  "author": { "name": "한칸", "url": "https://hankan.app" },
+  "homepage": "https://hankan.app",
+  "repository": "https://github.com/koclam98/db-schema-map",
   "license": "MIT"
 }

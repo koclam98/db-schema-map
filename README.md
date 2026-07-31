@@ -51,6 +51,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/schema_map.py" --selfcheck
 - `${}`로 테이블명을 조립하면 테이블 추출 자체가 불가 — 신호 섹션의 사용처를 수동 확인할 것
 - FK 제약·인덱스·컬럼 타입은 못 봄. 그건 실 DB를 직접 조회할 것
 
+## 만든 사람
+
+**한칸** — [hankan.app](https://hankan.app)
+
+작업한 내용들을 여기에 정리해 두고 있음.
+
 ## 라이선스
 
 MIT — Copyright (c) 2026 한칸. 전문은 [LICENSE](LICENSE) 참조.
